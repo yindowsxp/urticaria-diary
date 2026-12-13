@@ -1,6 +1,6 @@
 # 荨情记
 
-慢性荨麻疹日常记录 App（Android），纯本地存储、不联网、无广告。
+慢性荨麻疹（CSU，慢性自发性荨麻疹）日常记录 App（Android），纯本地存储、不联网、无广告。
 
 - 记录发作：风团/瘙痒评分（UAS）、胃痛烧心、部位、诱因、伴随症状、用药、备注
 - 照片：拍照或相册，原图存手机，自动压缩缩略图
@@ -36,7 +36,7 @@ build.ps1      手工打包脚本
 
 ## English
 
-**XunQingJi** — a local-first Android app for tracking chronic urticaria (hives). No network, no ads, all data stays on your phone.
+**XunQingJi** — a local-first Android app for tracking chronic urticaria (hives), including CSU (chronic spontaneous urticaria). No network, no ads, all data stays on your phone.
 
 - Attack log: wheal and itch scores (UAS 0–6), stomach pain / heartburn, body areas, triggers, other symptoms, medication and notes
 - Photos: take a photo or pick from gallery, stored locally with compressed thumbnails
