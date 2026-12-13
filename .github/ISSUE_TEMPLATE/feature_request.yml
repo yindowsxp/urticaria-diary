@@ -1,0 +1,43 @@
+name: 功能建议 / Feature request
+description: 希望增加或改进的功能
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 想解决什么问题
+      description: 先说场景和痛点，再说功能
+      placeholder: 例如：每次发作要手动选部位，希望记住上次的选择
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 期望的做法
+      placeholder: 例如：新增记录时默认勾选上次的部位，可一键清空
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 发作记录
+        - 照片
+        - 用药 / 生物制剂
+        - 提醒
+        - 饮食
+        - 统计 / 报告
+        - 导出 / 备份
+        - 界面 / 语言
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App 版本
+      placeholder: v1.9.0
+    validations:
+      required: false

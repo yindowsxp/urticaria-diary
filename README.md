@@ -20,7 +20,9 @@
 
 ## 安装
 
-在 Releases 下载最新 `荨情记-vX.Y.apk`，传到手机点击安装。首次使用请允许通知权限，并在系统设置中允许自启动、关闭省电限制，提醒才能准时送达。
+扫码打开安装页：<https://yindowsxp.github.io/urticaria-diary/> ，或在 Releases 下载最新 `荨情记-vX.Y.apk`，传到手机点击安装。首次使用请允许通知权限，并在系统设置中允许自启动、关闭省电限制，提醒才能准时送达。
+
+<img src="docs/qr.png" width="140" alt="扫码打开安装页">
 
 支持 Android 7.0（API 24）及以上。
 
@@ -41,6 +43,16 @@ build.ps1      手工打包脚本
 ## 隐私
 
 所有记录、照片仅保存在手机应用私有目录，不上传任何服务器；卸载应用会清除数据，建议定期在「设置 → 导出数据备份」留存 JSON。
+
+## 免责声明
+
+本 App 仅用于个人症状记录与就医参考，不构成医疗建议，不能替代医生的诊断和治疗。出现胸闷、呼吸困难、喉头水肿等严重过敏表现，请立即就医。
+
+This app is for personal symptom tracking and reference only. It does not provide medical advice and is not a substitute for professional diagnosis or treatment. Seek emergency care for chest tightness, breathing difficulty or throat swelling.
+
+## 许可证
+
+[MIT License](LICENSE)
 
 ## English
 

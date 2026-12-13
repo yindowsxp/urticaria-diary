@@ -1,0 +1,59 @@
+name: 问题反馈 / Bug report
+description: 遇到闪退、记录丢失、提醒不响、界面异常等问题时使用
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请尽量把信息填完整，方便定位问题。
+        如果是**急性过敏、胸闷、呼吸困难、喉头水肿**等情况，请立即就医，不要等待回复。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 发生了什么？在哪个页面？
+      placeholder: 例如：在「记录」页点保存后闪退，重新打开记录没有保存
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 按顺序写清怎么操作能重现
+      placeholder: |
+        1. 打开 App，进入「记录」
+        2. 点右下角 +，选择评分
+        3. 点「保存记录」
+        4. App 闪退
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 手机型号
+      placeholder: 例如：Redmi K60 / 华为 Mate 60
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 系统版本
+      placeholder: 例如：Android 14 / MIUI 14
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App 版本
+      description: 在「设置」底部可以看到，例如 v1.9.0
+      placeholder: v1.9.0
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或补充
+      description: 可以拖入截图；如涉及提醒问题，请说明是否已允许通知、自启动、关闭省电限制
+    validations:
+      required: false

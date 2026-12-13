@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>荨情记 · 慢性荨麻疹记录 App</title>
+<meta name="description" content="荨情记：慢性荨麻疹（CSU）日常记录 App，Android，本地存储、不联网、无广告，支持中英文。">
+<style>
+  :root{
+    --green:#2FA79E; --green-d:#268C84; --green-l:#E8F4F2;
+    --bg:#F5F9F8; --ink:#1F2A2E; --muted:#6B7C80; --line:#E2EDEA;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Roboto,sans-serif;
+    line-height:1.65;-webkit-font-smoothing:antialiased}
+  a{color:var(--green-d);text-decoration:none}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
+  header{padding:56px 0 32px;text-align:center}
+  .logo{width:72px;height:72px;border-radius:20px;background:#fff;display:inline-flex;
+    align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(47,167,158,.16)}
+  .logo b{font-size:34px;color:var(--green);font-weight:800}
+  h1{font-size:30px;margin:18px 0 6px;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:15px}
+  .badge{display:inline-block;margin-top:14px;padding:5px 12px;border-radius:999px;
+    background:var(--green-l);color:var(--green-d);font-size:13px}
+  .cta{margin:28px 0 10px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:14px 26px;border-radius:14px;
+    font-weight:600;font-size:16px;transition:.15s}
+  .btn.primary{background:var(--green);color:#fff;box-shadow:0 8px 20px rgba(47,167,158,.28)}
+  .btn.primary:hover{background:var(--green-d)}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .hint{color:var(--muted);font-size:13px;margin-top:6px}
+  section{margin:44px 0}
+  h2{font-size:20px;margin:0 0 16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
+  .steps{display:grid;gap:12px;grid-template-columns:repeat(3,1fr)}
+  .step b{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--green-l);
+    color:var(--green-d);align-items:center;justify-content:center;font-size:14px;margin-right:6px}
+  .step p{margin:6px 0 0;color:var(--muted);font-size:14px}
+  .feat{display:grid;gap:14px;grid-template-columns:repeat(2,1fr)}
+  .feat .card{padding:18px 20px}
+  .feat h3{margin:0 0 6px;font-size:16px}
+  .feat p{margin:0;color:var(--muted);font-size:14px}
+  .shots{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px}
+  .shots img{width:180px;border-radius:14px;border:1px solid var(--line);flex:none}
+  .qrbox{display:flex;gap:24px;align-items:center;flex-wrap:wrap;justify-content:center;text-align:center}
+  .qrbox img{width:150px;height:150px;border-radius:12px;background:#fff;padding:8px;border:1px solid var(--line)}
+  .note{color:var(--muted);font-size:13px;margin-top:10px}
+  footer{border-top:1px solid var(--line);margin-top:52px;padding:26px 0 44px;
+    color:var(--muted);font-size:13px;text-align:center}
+  footer a{color:var(--muted);text-decoration:underline}
+  .en{color:var(--muted);font-size:14px;margin-top:8px}
+  @media(max-width:640px){
+    .steps{grid-template-columns:1fr}
+    .feat{grid-template-columns:1fr}
+    header{padding:40px 0 24px}
+    h1{font-size:26px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo"><b>荨</b></div>
+    <h1>荨情记</h1>
+    <div class="sub">慢性荨麻疹（CSU）日常记录 App · Android</div>
+    <div class="sub en">XunQingJi — a local-first chronic urticaria tracker</div>
+    <div class="badge">本地存储 · 不联网 · 无广告 · 中英双语</div>
+
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/yindowsxp/urticaria-diary/releases/latest">下载 APK</a>
+      <a class="btn ghost" href="https://github.com/yindowsxp/urticaria-diary">查看源码</a>
+    </div>
+    <div class="hint">支持 Android 7.0 及以上 · 约 100 KB</div>
+  </header>
+
+  <section class="card">
+    <div class="qrbox">
+      <img src="qr.png" alt="扫码打开本页">
+      <div style="text-align:left;max-width:420px">
+        <h2 style="margin-bottom:8px">手机扫码，直接安装</h2>
+        <p style="margin:0 0 6px;color:var(--muted);font-size:14px">扫码打开这个页面，点「下载 APK」，用手机浏览器下载后点击安装即可。</p>
+        <p style="margin:0;color:var(--muted);font-size:14px">首次安装如提示「未知来源」，选择允许即可。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>三步开始记录</h2>
+    <div class="steps">
+      <div class="card step">
+        <b>1</b><strong>下载安装</strong>
+        <p>下载 APK，传到手机或用手机直接下载，点击安装。</p>
+      </div>
+      <div class="card step">
+        <b>2</b><strong>允许通知</strong>
+        <p>打开 App，按提示允许通知；小米/华为/OPPO 另需允许自启动、关闭省电限制。</p>
+      </div>
+      <div class="card step">
+        <b>3</b><strong>开始记录</strong>
+        <p>每天点一下风团和瘙痒评分，发作时补记部位、诱因和照片。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>主要功能</h2>
+    <div class="feat">
+      <div class="card"><h3>发作记录</h3><p>风团、瘙痒（UAS 0–6）、胃痛烧心、部位、诱因、伴随症状、用药与备注。</p></div>
+      <div class="card"><h3>皮疹照片</h3><p>拍照或相册选图，压缩后存在本机，按日期回看。</p></div>
+      <div class="card"><h3>用药与生物制剂</h3><p>服药记录、常用方案一键记录，注射后自动按 28 天推算下次日期。</p></div>
+      <div class="card"><h3>吃药提醒</h3><p>每日多时段提醒，生物制剂注射前一天和当天各提醒一次。</p></div>
+      <div class="card"><h3>饮食对照</h3><p>海鲜、牛肉、豆类、花生等常见诱因一键记录，回看与发作的关系。</p></div>
+      <div class="card"><h3>统计与报告</h3><p>UAS7 周评分、周/月报告、诱因排行、14 天趋势，可导出 CSV/TXT 给医生。</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>界面预览</h2>
+    <div class="shots">
+      <img src="screenshots/home.png" alt="首页">
+      <img src="screenshots/records.png" alt="记录">
+      <img src="screenshots/stats.png" alt="统计">
+      <img src="screenshots/home-en.png" alt="English">
+    </div>
+    <div class="note">图片为演示数据，非真实患者记录。</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">反馈与交流</h2>
+    <p style="margin:0 0 8px">遇到问题或有功能建议，欢迎在 GitHub 提 Issue，尽量写清手机型号、系统版本和复现步骤。</p>
+    <p style="margin:0">
+      <a href="https://github.com/yindowsxp/urticaria-diary/issues/new?template=bug_report.yml">反馈问题</a> ·
+      <a href="https://github.com/yindowsxp/urticaria-diary/issues/new?template=feature_request.yml">功能建议</a> ·
+      <a href="https://github.com/yindowsxp/urticaria-diary/issues">全部 Issue</a>
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">隐私与免责</h2>
+    <p style="margin:0 0 8px">所有记录、照片只保存在手机本地，不上传任何服务器，也不含统计和广告 SDK。卸载 App 会清除数据，建议定期在「设置 → 导出数据备份」留存 JSON。</p>
+    <p style="margin:0;color:#B4655F">本 App 仅用于个人症状记录与就医参考，不构成医疗建议，不能替代医生诊断和治疗。出现胸闷、呼吸困难、喉头水肿等严重过敏表现，请立即就医。</p>
+  </section>
+
+  <footer>
+    <div>荨情记 · MIT License · <a href="https://github.com/yindowsxp/urticaria-diary">GitHub</a></div>
+    <div style="margin-top:6px">Android 7.0+ · 数据仅存本机 · 无网络权限</div>
+  </footer>
+
+</div>
+</body>
+</html>
