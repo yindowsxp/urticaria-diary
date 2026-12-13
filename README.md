@@ -10,6 +10,14 @@
 - 统计：UAS7、周/月报告、诱因与部位排行、14 天趋势
 - 导出：CSV 表格、TXT 周期报告、JSON 备份与恢复
 
+## 预览
+
+| 首页 | 记录 | 统计 | English |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.png" width="200"> | <img src="docs/screenshots/records.png" width="200"> | <img src="docs/screenshots/stats.png" width="200"> | <img src="docs/screenshots/home-en.png" width="200"> |
+
+图片为演示数据，非真实患者记录。
+
 ## 安装
 
 在 Releases 下载最新 `荨情记-vX.Y.apk`，传到手机点击安装。首次使用请允许通知权限，并在系统设置中允许自启动、关闭省电限制，提醒才能准时送达。
