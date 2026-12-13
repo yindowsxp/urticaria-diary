@@ -36,7 +36,7 @@ Write-Host '[2/6] aapt2 link'
   -A (Join-Path $ROOT 'assets') `
   --java (Join-Path $BUILD 'gen') `
   --min-sdk-version 24 --target-sdk-version 34 `
-  --version-code 10 --version-name 1.8.1 `
+  --version-code 11 --version-name 1.9.0 `
   (Join-Path $BUILD 'res.zip')
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 

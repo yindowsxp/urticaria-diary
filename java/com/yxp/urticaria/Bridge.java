@@ -49,7 +49,7 @@ public class Bridge {
     @JavascriptInterface
     public String deviceInfo() {
         return "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER
-                + " " + android.os.Build.MODEL + " · v1.8.1";
+                + " " + android.os.Build.MODEL + " · v1.9.0";
     }
 
     @JavascriptInterface

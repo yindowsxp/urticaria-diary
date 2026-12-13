@@ -33,3 +33,19 @@ build.ps1      手工打包脚本
 ## 隐私
 
 所有记录、照片仅保存在手机应用私有目录，不上传任何服务器；卸载应用会清除数据，建议定期在「设置 → 导出数据备份」留存 JSON。
+
+## English
+
+**XunQingJi** — a local-first Android app for tracking chronic urticaria (hives). No network, no ads, all data stays on your phone.
+
+- Attack log: wheal and itch scores (UAS 0–6), stomach pain / heartburn, body areas, triggers, other symptoms, medication and notes
+- Photos: take a photo or pick from gallery, stored locally with compressed thumbnails
+- Medication & biologics: dose log, one-tap medication plans, automatic 28-day injection countdown
+- Reminders: multiple daily medication times; biologic reminders the day before and on injection day
+- Food diary: one-tap logging of common trigger foods to compare with flare-ups
+- Stats: UAS7 weekly score, weekly/monthly reports, trigger and area rankings, 14-day trend
+- Export: CSV spreadsheet, TXT period report for your doctor, JSON backup and restore
+- Bilingual UI: switch between 中文 and English in Settings → 语言 / Language
+
+Install the latest `荨情记-vX.Y.apk` from Releases (Android 7.0 / API 24 or newer). Allow notifications and autostart so reminders arrive on time.
+

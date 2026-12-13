@@ -31,9 +31,9 @@ public class ReminderScheduler {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "用药与注射提醒",
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "用药与注射提醒 · Med reminders",
                         NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("荨情记的服药、生物制剂注射提醒");
+                ch.setDescription("荨情记的服药、生物制剂注射提醒 · Medication & biologic reminders");
                 ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }
@@ -183,7 +183,9 @@ public class ReminderScheduler {
         ensureChannel(c);
         boolean bio = "bio".equals(type);
         boolean pre = "pre".equals(kind);
-        String title = bio ? (pre ? "明天是生物制剂注射日" : "今天是生物制剂注射日") : "该吃药了";
+        String title = bio ? (pre ? "明天是生物制剂注射日 · Biologic injection tomorrow"
+                : "今天是生物制剂注射日 · Biologic injection today")
+                : "该吃药了 · Time for your medication";
         String text = bio ? label : label;
         Intent open = new Intent(c, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);

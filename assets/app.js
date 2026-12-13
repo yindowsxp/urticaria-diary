@@ -127,6 +127,9 @@
 
   /* ================= 数据 ================= */
   var data = loadData();
+  if (window.I18N) {
+    I18N.setLang(data.settings && data.settings.lang === 'en' ? 'en' : 'zh');
+  }
 
   function loadData() {
     try {
@@ -1062,7 +1065,12 @@
     }
 
     var name = '荨情记' + (isMonth ? '月度报告' : '周报') + '_' + today() + '.txt';
-    var res = A('exportFile', name, 'text/plain', lines.join('\r\n'));
+    var content = lines.join('\r\n');
+    if (window.I18N) {
+      name = I18N.fileName(name);
+      content = I18N.exportText(content);
+    }
+    var res = A('exportFile', name, 'text/plain', content);
     toast(res ? '已导出到 ' + res : '导出失败');
   }
 
@@ -1609,6 +1617,10 @@
   /* ================= 设置 ================= */
   function openSettings() {
     var html = sheetHeader('设置');
+    var lang = (window.I18N && I18N.lang === 'en') ? 'en' : 'zh';
+    html += '<div class="set-row"><span>' + icon('gear') + '</span><span class="grow">语言 / Language</span>' +
+      '<button class="btn sm' + (lang === 'zh' ? '' : ' soft') + '" data-act="setLang" data-v="zh">中文</button>' +
+      '<button class="btn sm' + (lang === 'en' ? '' : ' soft') + '" style="margin-left:6px" data-act="setLang" data-v="en">EN</button></div>';
     html += '<div class="set-row"><span>' + icon('bell') + '</span><span class="grow">通知权限</span>' +
       '<span class="val">' + (state.notif === 'granted' ? '已开启' : '未开启') + '</span>' +
       (state.notif !== 'granted' ? '<button class="btn sm soft" data-act="askNotif">开启</button>' : '') + '</div>';
@@ -1713,12 +1725,19 @@
     lines.push(csvLine(['说明', '评分标准：风团 0=无 1=<20个 2=20-50个 3=>50个；瘙痒 0=不痒 1=轻微 2=明显 3=剧烈；UAS=风团+瘙痒（0-6）；胃痛/烧心 0=无 1=偶有 2=明显 3=持续']));
 
     var name = '荨情记_记录_' + today() + '.csv';
-    var res = A('exportFile', name, 'text/csv', '\ufeff' + lines.join('\r\n'));
+    var content = lines.join('\r\n');
+    if (window.I18N) {
+      name = I18N.fileName(name);
+      content = I18N.exportText(content);
+    }
+    var res = A('exportFile', name, 'text/csv', '\ufeff' + content);
     toast(res ? '已导出到 ' + res : '导出失败');
   }
 
   function exportJson() {
-    var res = A('exportFile', '荨情记_备份_' + today() + '.json', 'application/json',
+    var name = '荨情记_备份_' + today() + '.json';
+    if (window.I18N) name = I18N.fileName(name);
+    var res = A('exportFile', name, 'application/json',
       JSON.stringify(data, null, 2));
     toast(res ? '已导出到 ' + res : '导出失败');
   }
@@ -1731,6 +1750,16 @@
 
     switch (act) {
       case 'closeSheet': closeSheet(); break;
+
+      case 'setLang': {
+        var lg = t.dataset.v === 'en' ? 'en' : 'zh';
+        if ((data.settings.lang || 'zh') === lg) break;
+        data.settings.lang = lg;
+        A('saveData', JSON.stringify(data));
+        if (window.I18N) I18N.setLang(lg);
+        setTimeout(function () { location.reload(); }, 120);
+        break;
+      }
 
       case 'attackNew':
         closeSheet();
