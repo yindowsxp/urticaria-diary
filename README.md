@@ -18,14 +18,7 @@
 
 ## 构建
 
-无需 Gradle。准备 JDK 17 与 Android SDK Build-Tools 34（aapt2、d8、zipalign、apksigner），修改 `build.ps1` 顶部工具路径后运行：
-
-```powershell
-$env:URTICARIA_KS_PASS = '你的签名密钥密码'
-powershell -ExecutionPolicy Bypass -File build.ps1
-```
-
-产物默认在 `build/urticaria-diary.apk`。签名使用 `build.ps1` 中配置的 keystore，正式发布请替换为你自己的密钥。
+无需 Gradle，使用 JDK 17 与 Android SDK Build-Tools 34，构建方式见 `build.ps1` 脚本。
 
 ## 结构
 
