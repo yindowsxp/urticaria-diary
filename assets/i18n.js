@@ -366,7 +366,86 @@
     '把担心写下来交给医生判断，不必一个人扛。': 'Write your worries down for your doctor — you do not have to carry them alone.',
     '今天也要好好吃饭、好好呼吸、好好生活。': 'Eat well, breathe well, live well today.',
     '皮肤每天都在变，一天的不适不代表治疗无效。': 'Skin changes daily; one bad day does not mean treatment is failing.',
-    '心情放松时，身体的“警报”也会少响几次。': 'When you relax, your body’s alarm rings less often.'
+    '心情放松时，身体的“警报”也会少响几次。': 'When you relax, your body’s alarm rings less often.',
+
+    /* UCT 控制评估 */
+    '荨情记 · 就诊摘要': 'XunQingJi · Visit summary',
+    '最重一天': 'Worst day',
+    '日均 UAS': 'Avg daily UAS',
+    '服药次数': 'Doses',
+    '荨麻疹控制测试（UCT）': 'Urticaria Control Test (UCT)',
+    '就诊摘要': 'Visit summary',
+    '还没有做过控制评估': 'No control assessment yet',
+    '4 个问题，回忆近 4 周的情况，约 1 分钟': 'Four questions about the last 4 weeks — about a minute',
+    '开始评估': 'Start',
+    '12 分及以上提示控制良好，11 分及以下建议复诊时与医生讨论调整方案。':
+      '12 or more suggests good control; 11 or less is worth discussing with your doctor.',
+    '近 6 次评估': 'Last 6 assessments',
+    '重新评估': 'Assess again',
+    'UCT 是自评量表，用来了解近 4 周的控制情况，不构成诊断。':
+      'The UCT is a self-assessment of the last 4 weeks. It is not a diagnosis.',
+    '控制欠佳': 'Not well controlled',
+    '请回忆过去 4 周的情况，选择最符合的一项，共 4 题。':
+      'Think about the past 4 weeks and pick the closest answer. Four questions.',
+    '过去 4 周内，荨麻疹的症状（风团、瘙痒、肿胀）在多大程度上困扰您？':
+      'In the past 4 weeks, how much were you bothered by urticaria symptoms (wheals, itch, swelling)?',
+    '过去 4 周内，荨麻疹对您日常生活质量的影响有多大？':
+      'In the past 4 weeks, how much did urticaria affect your daily quality of life?',
+    '过去 4 周内，您觉得荨麻疹在多大程度上没有得到控制？':
+      'In the past 4 weeks, how poorly controlled did your urticaria feel?',
+    '过去 4 周内，您有多少次需要加用药物（加量或加用其他药）才能控制荨麻疹？':
+      'In the past 4 weeks, how often did you need extra medication to control urticaria?',
+    '完全没有': 'Not at all',
+    '有一点': 'A little',
+    '有一些': 'Somewhat',
+    '比较多': 'Quite a lot',
+    '非常多': 'Very much',
+    '评估日期': 'Assessment date',
+    '保存评估': 'Save assessment',
+    '请完成全部 4 个问题': 'Please answer all four questions',
+    '评估结果': 'Result',
+    '近 4 周控制情况较好，继续按医嘱用药并保持记录。':
+      'Your control over the last 4 weeks looks good. Keep taking your medication as prescribed and keep logging.',
+    '建议下次复诊时把这份结果给医生看，讨论是否需要调整治疗方案。':
+      'Show this result at your next visit and discuss whether the treatment plan needs adjusting.',
+    '知道了': 'Got it',
+    '查看就诊摘要': 'View visit summary',
+    '本月控制评估': 'Monthly control check',
+    '花 1 分钟做 4 道题，可以更清楚地看到近 4 周的控制情况，复诊时也方便给医生看。':
+      'Four quick questions give a clearer picture of the last 4 weeks and are handy to show your doctor.',
+    '以后再说': 'Later',
+    '现在评估': 'Assess now',
+    '把上次就诊以来的评分趋势、发作天数、用药、注射、UCT 评估和照片整理成一页，可导出图片发给医生。':
+      'Puts the trend, attack days, medication, injections, UCT score and photos since your last visit on one page, exportable as an image.',
+    '生成就诊摘要': 'Create visit summary',
+
+    /* 就诊摘要 */
+    '‹ 返回统计': '‹ Back to stats',
+    '供就诊沟通使用': 'For doctor visits',
+    '上次就诊以来': 'Since last visit',
+    '近 4 周': 'Last 4 weeks',
+    '近 3 个月': 'Last 3 months',
+    '统计区间': 'Period',
+    '上次就诊': 'Last visit',
+    '未记录': 'Not recorded',
+    '把今天标记为就诊日': 'Mark today as visit date',
+    '已标记今天为就诊日': 'Today marked as visit date',
+    'UAS7（近 7 天）': 'UAS7 (last 7 days)',
+    '控制评估': 'Control score',
+    '本区间还没有 UCT 评估': 'No UCT assessment in this period',
+    '评分趋势': 'Score trend',
+    '可疑诱因': 'Possible triggers',
+    '出现次数': 'Occurrences',
+    '本区间暂无数据': 'No data in this period',
+    '用药情况': 'Medications',
+    '本区间暂无服药记录': 'No doses in this period',
+    '生物制剂注射': 'Biologic injections',
+    '本区间暂无注射记录': 'No injections in this period',
+    '照片': 'Photos',
+    '本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。':
+      'This summary was compiled from my own logs for discussion at a visit. It is not a diagnosis.',
+    '导出图片（发给医生）': 'Export image (send to doctor)',
+    '导出文字报告': 'Export text report'
   };
 
   var LABELS = {
@@ -396,6 +475,7 @@
   function exportName(s) {
     return s.replace(/荨情记_记录_/g, 'XunQingJi_records_')
       .replace(/荨情记_备份_/g, 'XunQingJi_backup_')
+      .replace(/荨情记_就诊摘要_/g, 'XunQingJi_visit_summary_')
       .replace(/荨情记月度报告_/g, 'XunQingJi_monthly_report_')
       .replace(/荨情记周报_/g, 'XunQingJi_weekly_report_');
   }
@@ -446,7 +526,19 @@
     [/^· 注射 (\d+) 次$/, function (m) { return '· ' + m[1] + ' injections'; }],
     [/^· 胃痛\/烧心 (\d+) 天$/, function (m) { return '· stomach/heartburn ' + m[1] + ' days'; }],
     [/^(\d+) 次$/, function (m) { return m[1]; }],
-    [/^(\d+) 分$/, function (m) { return m[1]; }]
+    [/^(\d+) 分$/, function (m) { return m[1]; }],
+    [/^评估于 (.+)$/, function (m) {
+      return 'Assessed ' + (translateOne(m[1]) || m[1]);
+    }],
+    [/^×(\d+) 次$/, function (m) { return '× ' + m[1]; }],
+    [/^共 (\d+) 张$/, function (m) { return m[1] + ' photos'; }],
+    [/^服药 (\d+) 次$/, function (m) { return 'Doses: ' + m[1]; }],
+    [/^([\d-]+) 至 ([\d-]+)（(\d+) 天）$/, function (m) {
+      return m[1] + ' to ' + m[2] + ' (' + m[3] + ' days)';
+    }],
+    [/^(.+)：(\d+) 次$/, function (m) {
+      return (translateOne(m[1]) || m[1]) + ': ' + m[2];
+    }]
   ];
 
   function translateOne(raw) {
@@ -558,9 +650,12 @@
     '日期,时间,药物,剂量,效果,备注': 'Date,Time,Medication,Dose,Effect,Notes',
     '注射日期,药物,剂量,部位,下次日期,备注': 'Injection date,Medication,Dose,Site,Next date,Notes',
     '日期,食物种类': 'Date,Foods',
+    '评估日期,题目1,题目2,题目3,题目4,总分(0-16),控制情况':
+      'Date,Item 1,Item 2,Item 3,Item 4,Total (0-16),Control',
     '【发作记录】': '[Attacks]',
     '【服药记录】': '[Doses]',
     '【生物制剂注射】': '[Biologic injections]',
+    '【UCT 控制评估】': '[UCT control assessment]',
     '【饮食记录】': '[Food log]',
     '【每日记录】': '[Daily log]',
     '【用药记录】': '[Medications]'
@@ -588,7 +683,22 @@
     }],
     [/^（本期无发作记录）$/, function () { return '(no attacks in this period)'; }],
     [/^（本期无服药记录）$/, function () { return '(no doses in this period)'; }],
-    [/^（本期未记录饮食）$/, function () { return '(no food logged in this period)'; }]
+    [/^（本期未记录饮食）$/, function () { return '(no food logged in this period)'; }],
+    [/^荨情记 · 就诊摘要$/, function () { return 'XunQingJi · Visit summary'; }],
+    [/^上次就诊：(.*)$/, function (m) { return 'Last visit: ' + m[1]; }],
+    [/^UAS7（近 7 天）：(\d+)\/42$/, function (m) { return 'UAS7 (last 7 days): ' + m[1] + '/42'; }],
+    [/^UCT 控制评估：(\d+)\/16（(.+)，(.+)）$/, function (m) {
+      return 'UCT: ' + m[1] + '/16 (' + (MAP[m[2]] || m[2]) + ', ' + m[3] + ')';
+    }],
+    [/^UCT 控制评估：未评估$/, function () { return 'UCT: not assessed'; }],
+    [/^【可疑诱因】$/, function () { return '[Possible triggers]'; }],
+    [/^【用药情况】$/, function () { return '[Medications]'; }],
+    [/^【生物制剂】$/, function () { return '[Biologics]'; }],
+    [/^（本区间暂无记录）$/, function () { return '(no records in this period)'; }],
+    [/^说明：本摘要由本人记录整理，仅用于就诊沟通，不作为诊断依据。$/, function () {
+      return 'Note: compiled from my own logs for discussion at a visit. Not a diagnosis.';
+    }],
+    [/^(.+)：(\d+) 次$/, function (m) { return (MAP[m[1]] || m[1]) + ': ' + m[2]; }]
   ];
 
   function exportLine(line) {

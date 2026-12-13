@@ -49,7 +49,7 @@ public class Bridge {
     @JavascriptInterface
     public String deviceInfo() {
         return "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER
-                + " " + android.os.Build.MODEL + " · v1.9.0";
+                + " " + android.os.Build.MODEL + " · v1.10.0";
     }
 
     @JavascriptInterface
@@ -86,6 +86,15 @@ public class Bridge {
     public String exportFile(String name, String mime, String content) {
         try {
             return ExportUtil.save(act, name, mime, content);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public String exportImage(String name, String base64) {
+        try {
+            return ExportUtil.saveBase64(act, name, "image/png", base64);
         } catch (Exception e) {
             return "";
         }

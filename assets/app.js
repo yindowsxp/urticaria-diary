@@ -25,6 +25,13 @@
       a.click();
       return '已下载 ' + name;
     },
+    exportImage: function (name, base64) {
+      var a = document.createElement('a');
+      a.href = 'data:image/png;base64,' + base64;
+      a.download = name;
+      a.click();
+      return '已下载 ' + name;
+    },
     toast: function (m) { toast(m); }
   };
 
@@ -110,7 +117,8 @@
     reminders: [],
     regimens: [],
     foodLogs: [],
-    settings: { bioPreAlert: true }
+    uctLogs: [],
+    settings: { bioPreAlert: true, lastVisit: '', uctPrompt: '' }
   };
 
   var state = {
@@ -118,6 +126,7 @@
     filter: '7',
     medsTab: 'logs',
     reportRange: 'week',
+    visitRange: '',
     notif: 'granted',
     quick: null,
     quoteIndex: null,
@@ -127,6 +136,8 @@
 
   /* ================= 数据 ================= */
   var data = loadData();
+  data.uctLogs = data.uctLogs || [];
+  data.settings = Object.assign({}, DEFAULT_DATA.settings, data.settings || {});
   if (window.I18N) {
     I18N.setLang(data.settings && data.settings.lang === 'en' ? 'en' : 'zh');
   }
@@ -324,7 +335,8 @@
       records: ['发作记录', data.attacks.length + ' 条记录'],
       meds: ['用药', data.medLogs.length + ' 次服药 · ' + data.bioLogs.length + ' 次注射'],
       reminders: ['提醒', '按时用药，减少复发'],
-      stats: ['统计', '近 30 天趋势']
+      stats: ['统计', '近 30 天趋势'],
+      visit: ['就诊摘要', '供就诊沟通使用']
     };
     var t = titles[state.tab] || titles.home;
     el('barTitle').textContent = t[0];
@@ -336,7 +348,7 @@
     document.querySelectorAll('.tab').forEach(function (b) {
       b.classList.toggle('active', b.dataset.tab === state.tab);
     });
-    el('fab').classList.toggle('hide', state.tab === 'stats');
+    el('fab').classList.toggle('hide', state.tab === 'stats' || state.tab === 'visit');
   }
 
   function switchTab(name) {
@@ -860,7 +872,7 @@
     var worst = d30.reduce(function (m, d) { return Math.max(m, dayUAS(d)); }, 0);
     var medCount = data.medLogs.filter(function (m) { return m.date >= d30[0]; }).length;
 
-    var html = '<div class="card">' +
+    var html = renderUctCard() + '<div class="card">' +
       '<div class="card-h"><div class="card-t"><span class="dot"></span>UAS7 周评分</div>' +
       '<span class="sev s' + sevLevel(uas7 / 7) + '"><i></i>' + grade + '</span></div>' +
       '<div style="display:flex;align-items:baseline;gap:8px">' +
@@ -916,6 +928,12 @@
     html += rankCard('常见诱因', countTags('triggers'), TRIGGERS) +
       rankCard('常见部位', countTags('areas'), AREAS) +
       rankCard('用药频次', countMeds(), []);
+
+    html += '<div class="card">' +
+      '<div class="card-h"><div class="card-t"><span class="dot"></span>就诊摘要</div>' +
+      '<span class="tiny">给医生看</span></div>' +
+      '<div class="tiny" style="line-height:1.7">把上次就诊以来的评分趋势、发作天数、用药、注射、UCT 评估和照片整理成一页，可导出图片发给医生。</div>' +
+      '<button class="btn soft block sm" style="margin-top:12px" data-act="visitOpen">生成就诊摘要</button></div>';
 
     html += '<div class="card">' +
       '<button class="btn soft block" data-act="exportCsv">' + icon('download') + '导出记录（CSV 表格）</button>' +
@@ -1004,6 +1022,573 @@
     return out + '</div>';
   }
 
+  /* ================= UCT 控制评估 ================= */
+  var UCT_ITEMS = [
+    '过去 4 周内，荨麻疹的症状（风团、瘙痒、肿胀）在多大程度上困扰您？',
+    '过去 4 周内，荨麻疹对您日常生活质量的影响有多大？',
+    '过去 4 周内，您觉得荨麻疹在多大程度上没有得到控制？',
+    '过去 4 周内，您有多少次需要加用药物（加量或加用其他药）才能控制荨麻疹？'
+  ];
+  var UCT_OPTS = ['完全没有', '有一点', '有一些', '比较多', '非常多'];
+
+  function uctList() {
+    return (data.uctLogs || []).slice().sort(function (a, b) {
+      if (a.date === b.date) return 0;
+      return a.date < b.date ? -1 : 1;
+    });
+  }
+
+  function latestUct() {
+    var l = uctList();
+    return l.length ? l[l.length - 1] : null;
+  }
+
+  function uctScore(u) {
+    var sum = 0;
+    (u.a || []).forEach(function (v) { sum += Number(v) || 0; });
+    return 16 - sum;
+  }
+
+  function uctGrade(s) { return s >= 12 ? '控制良好' : '控制欠佳'; }
+
+  function uctThisMonth() {
+    var m = today().slice(0, 7);
+    return uctList().some(function (u) { return String(u.date).slice(0, 7) === m; });
+  }
+
+  function renderUctCard() {
+    var latest = latestUct();
+    var html = '<div class="card">' +
+      '<div class="card-h"><div class="card-t"><span class="dot"></span>荨麻疹控制测试（UCT）</div>' +
+      '<button class="link-btn" data-act="visitOpen">就诊摘要</button></div>';
+
+    if (!latest) {
+      html += '<div class="empty" style="padding:10px 0 12px"><b>还没有做过控制评估</b>4 个问题，回忆近 4 周的情况，约 1 分钟</div>' +
+        '<button class="btn soft block sm" data-act="uctNew">开始评估</button>';
+    } else {
+      var score = uctScore(latest);
+      var good = score >= 12;
+      var bars = '';
+      uctList().slice(-6).forEach(function (u) {
+        var s = uctScore(u);
+        bars += '<div class="col"><div class="bar' + (s >= 12 ? ' on' : '') + '" style="height:' +
+          Math.max(10, Math.round(s / 16 * 100)) + '%"></div>' +
+          '<div class="lab">' + fmtShort(u.date) + '</div></div>';
+      });
+      html += '<div class="uct-row">' +
+        '<div class="uct-num">' + score + '<small>/16</small></div>' +
+        '<div style="flex:1">' +
+        '<span class="sev s' + (good ? 1 : 2) + '"><i></i>' + uctGrade(score) + '</span>' +
+        '<div class="tiny" style="margin-top:7px">评估于 ' + fmtDateCN(latest.date) + '</div>' +
+        '</div></div>' +
+        '<div class="tiny" style="margin-top:10px;line-height:1.6">12 分及以上提示控制良好，11 分及以下建议复诊时与医生讨论调整方案。</div>' +
+        '<div class="uct-trend">' + bars + '</div>' +
+        '<div class="tiny" style="margin-top:4px">近 6 次评估</div>' +
+        '<button class="btn soft block sm" style="margin-top:12px" data-act="uctNew">重新评估</button>';
+    }
+
+    html += '<div class="tiny" style="margin-top:10px;line-height:1.6">UCT 是自评量表，用来了解近 4 周的控制情况，不构成诊断。</div></div>';
+    return html;
+  }
+
+  function openUctForm() {
+    draft.uct = { id: '', date: today(), a: [null, null, null, null] };
+    renderUctForm();
+  }
+
+  function renderUctForm() {
+    var u = draft.uct;
+    if (!u) return;
+    var html = sheetHeader('荨麻疹控制测试（UCT）');
+    html += '<div class="tiny" style="margin:-4px 0 16px;line-height:1.6">请回忆过去 4 周的情况，选择最符合的一项，共 4 题。</div>';
+    for (var i = 0; i < UCT_ITEMS.length; i++) {
+      html += '<div class="uct-q"><div class="uct-q-t"><span class="qn">' + (i + 1) + '.</span> ' +
+        UCT_ITEMS[i] + '</div><div class="uct-opts">';
+      for (var j = 0; j < 5; j++) {
+        html += '<button data-act="uctPick" data-i="' + i + '" data-v="' + j + '"' +
+          (Number(u.a[i]) === j ? ' class="on"' : '') + '>' + UCT_OPTS[j] + '</button>';
+      }
+      html += '</div></div>';
+    }
+    html += '<div class="field"><label>评估日期</label>' +
+      '<input type="date" id="u-date" value="' + esc(u.date) + '"></div>';
+    html += '<div class="form-actions"><button class="btn" data-act="uctSave">保存评估</button></div>';
+    openSheet(html);
+  }
+
+  function saveUct() {
+    var u = draft.uct;
+    if (!u) return;
+    var dateInput = el('u-date');
+    if (dateInput && dateInput.value) u.date = dateInput.value;
+    for (var i = 0; i < 4; i++) {
+      if (typeof u.a[i] !== 'number') { toast('请完成全部 4 个问题'); return; }
+    }
+    if (!u.id) u.id = uid();
+    if (!data.uctLogs) data.uctLogs = [];
+    var idx = -1;
+    for (var k = 0; k < data.uctLogs.length; k++) {
+      if (data.uctLogs[k].id === u.id) idx = k;
+    }
+    if (idx >= 0) data.uctLogs[idx] = u; else data.uctLogs.push(u);
+    save();
+    closeSheet();
+    renderStats();
+    if (state.tab === 'visit') renderVisit();
+    var copy = JSON.parse(JSON.stringify(u));
+    setTimeout(function () { showUctResult(copy); }, 90);
+  }
+
+  function showUctResult(u) {
+    var s = uctScore(u);
+    var good = s >= 12;
+    var html = sheetHeader('评估结果');
+    html += '<div style="text-align:center;padding:4px 0 18px">' +
+      '<div style="font-size:46px;font-weight:700;letter-spacing:-.03em;line-height:1">' + s +
+      '<span style="font-size:16px;color:#93A2B0;font-weight:500">/16</span></div>' +
+      '<div style="margin-top:12px"><span class="sev s' + (good ? 1 : 2) + '"><i></i>' + uctGrade(s) + '</span></div>' +
+      '</div>';
+    html += '<div class="card tight" style="box-shadow:none;background:#F7F9FA;margin-bottom:14px">' +
+      '<div class="tiny" style="line-height:1.7">' +
+      (good ? '近 4 周控制情况较好，继续按医嘱用药并保持记录。' : '建议下次复诊时把这份结果给医生看，讨论是否需要调整治疗方案。') +
+      '</div></div>';
+    html += '<div class="form-actions">' +
+      '<button class="btn ghost" data-act="closeSheet">知道了</button>' +
+      '<button class="btn" data-act="visitOpen">查看就诊摘要</button></div>';
+    openSheet(html);
+  }
+
+  function maybePromptUct(retry) {
+    if (!data.attacks.length) return;
+    if (state.sheetOpen) {
+      if ((retry || 0) < 30) {
+        setTimeout(function () { maybePromptUct((retry || 0) + 1); }, 800);
+      }
+      return;
+    }
+    if (uctThisMonth()) return;
+    var month = today().slice(0, 7);
+    if (data.settings.uctPrompt === month) return;
+    data.settings.uctPrompt = month;
+    save();
+    openSheet(sheetHeader('本月控制评估') +
+      '<div class="tiny" style="line-height:1.7;margin-bottom:14px">花 1 分钟做 4 道题，可以更清楚地看到近 4 周的控制情况，复诊时也方便给医生看。</div>' +
+      '<div class="form-actions">' +
+      '<button class="btn ghost" data-act="closeSheet">以后再说</button>' +
+      '<button class="btn" data-act="uctNew">现在评估</button></div>');
+  }
+
+  /* ================= 就诊摘要 ================= */
+  function visitDates(range) {
+    if (range === 'since' && data.settings.lastVisit) {
+      var days = diffDays(data.settings.lastVisit, today());
+      return lastNDays(days > 0 ? days + 1 : 1);
+    }
+    if (range === '3m') return lastNDays(90);
+    return lastNDays(28);
+  }
+
+  function visitStats(dates) {
+    var st = periodStats(dates);
+    st.uas7 = lastNDays(7).reduce(function (s, d) { return s + dayUAS(d); }, 0);
+    return st;
+  }
+
+  function countTagsIn(field, dates) {
+    var m = {};
+    data.attacks.forEach(function (a) {
+      if (dates.indexOf(a.date) < 0) return;
+      (a[field] || []).forEach(function (t) { m[t] = (m[t] || 0) + 1; });
+    });
+    return m;
+  }
+
+  function medSummary(dates) {
+    var m = {};
+    data.medLogs.forEach(function (x) {
+      if (dates.indexOf(x.date) < 0) return;
+      var k = x.name + (x.dose ? ' ' + x.dose : '');
+      m[k] = (m[k] || 0) + 1;
+    });
+    return m;
+  }
+
+  function photosIn(dates) {
+    var out = [];
+    data.attacks.forEach(function (a) {
+      if (dates.indexOf(a.date) < 0) return;
+      (a.photos || []).forEach(function (p) {
+        if (out.length < 6) out.push({ p: p, date: a.date });
+      });
+    });
+    return out;
+  }
+
+  function sortedKeys(map, limit) {
+    return Object.keys(map).sort(function (a, b) { return map[b] - map[a]; }).slice(0, limit);
+  }
+
+  function rankList(map) {
+    var keys = sortedKeys(map, 6);
+    if (!keys.length) return '<div class="empty" style="padding:8px 0 4px">本区间暂无数据</div>';
+    var max = map[keys[0]] || 1;
+    var rows = '';
+    keys.forEach(function (k) {
+      rows += '<div class="rank-row"><span class="nm">' + esc(k) + '</span>' +
+        '<span class="rank-bar"><i style="width:' + Math.round(map[k] / max * 100) + '%"></i></span>' +
+        '<span class="num">' + map[k] + '</span></div>';
+    });
+    return '<div class="rank">' + rows + '</div>';
+  }
+
+  function openVisit() {
+    closeSheet();
+    setTimeout(function () {
+      renderVisit();
+      switchTab('visit');
+    }, 60);
+  }
+
+  function renderVisit() {
+    var range = state.visitRange || (data.settings.lastVisit ? 'since' : '4w');
+    state.visitRange = range;
+    var dates = visitDates(range);
+    var st = visitStats(dates);
+    var uct = latestUct();
+    var trigMap = countTagsIn('triggers', dates);
+    var medMap = medSummary(dates);
+    var photos = photosIn(dates);
+    var lastVisit = data.settings.lastVisit;
+
+    var html = '<div class="visit-head"><button class="link-btn" data-act="visitBack">‹ 返回统计</button>' +
+      '<span class="tiny" style="margin-left:auto">供就诊沟通使用</span></div>';
+
+    html += '<div class="seg">' +
+      '<button data-act="visitRange" data-v="since"' + (range === 'since' ? ' class="on"' : '') + '>上次就诊以来</button>' +
+      '<button data-act="visitRange" data-v="4w"' + (range === '4w' ? ' class="on"' : '') + '>近 4 周</button>' +
+      '<button data-act="visitRange" data-v="3m"' + (range === '3m' ? ' class="on"' : '') + '>近 3 个月</button></div>';
+
+    html += '<div class="card">' +
+      '<div class="card-h"><div class="card-t"><span class="dot"></span>统计区间</div>' +
+      '<span class="tiny">' + dates[0] + ' 至 ' + dates[dates.length - 1] +
+      '（' + dates.length + ' 天）</span></div>' +
+      '<div class="vs-row"><span class="vs-k">上次就诊</span><span class="vs-v">' +
+      (lastVisit ? lastVisit : '未记录') + '</span></div>' +
+      '<button class="btn ghost block sm" style="margin-top:12px" data-act="visitMarkToday">把今天标记为就诊日</button>' +
+      '</div>';
+
+    html += '<div class="stat-grid">' +
+      '<div class="stat"><b>' + st.attackDays + '<i>/' + st.days + '天</i></b><span>发作天数</span></div>' +
+      '<div class="stat"><b>' + (st.sum ? st.avg.toFixed(1) : '—') + '</b><span>日均 UAS /6</span></div>' +
+      '<div class="stat"><b>' + st.uas7 + '<i>/42</i></b><span>UAS7（近 7 天）</span></div>' +
+      '<div class="stat"><b>' + (st.worst || '—') + '</b><span>最重一天 /6</span></div>' +
+      '</div>';
+
+    html += '<div class="card">' +
+      '<div class="card-h"><div class="card-t"><span class="dot"></span>控制评估</div>' +
+      '<span class="tiny">UCT</span></div>';
+    if (uct) {
+      var us = uctScore(uct);
+      html += '<div class="uct-row"><div class="uct-num">' + us + '<small>/16</small></div>' +
+        '<div style="flex:1"><span class="sev s' + (us >= 12 ? 1 : 2) + '"><i></i>' + uctGrade(us) + '</span>' +
+        '<div class="tiny" style="margin-top:7px">评估于 ' + fmtDateCN(uct.date) + '</div></div></div>';
+    } else {
+      html += '<div class="empty" style="padding:8px 0 10px">本区间还没有 UCT 评估</div>' +
+        '<button class="btn soft block sm" data-act="uctNew">现在评估</button>';
+    }
+    html += '</div>';
+
+    html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>评分趋势</div>' +
+      '<span class="tiny">每日 UAS /6</span></div>' + periodChart(dates) + '</div>';
+
+    html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>可疑诱因</div>' +
+      '<span class="tiny">出现次数</span></div>' + rankList(trigMap) + '</div>';
+
+    var medKeys = sortedKeys(medMap, 6);
+    html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>用药情况</div>' +
+      '<span class="tiny">服药 ' + st.meds + ' 次</span></div>';
+    if (medKeys.length) {
+      medKeys.forEach(function (k) {
+        html += '<div class="vs-row"><span class="vs-k">' + esc(k) + '</span>' +
+          '<span class="vs-v">×' + medMap[k] + ' 次</span></div>';
+      });
+    } else {
+      html += '<div class="empty" style="padding:8px 0 4px">本区间暂无服药记录</div>';
+    }
+    html += '</div>';
+
+    var bios = data.bioLogs.filter(function (b) { return dates.indexOf(b.date) >= 0; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>生物制剂注射</div>' +
+      '<span class="tiny">' + bios.length + ' 次</span></div>';
+    if (bios.length) {
+      bios.forEach(function (b) {
+        html += '<div class="vs-row"><span class="vs-k">' + b.date + '</span>' +
+          '<span class="vs-v">' + esc(b.name + (b.dose ? ' ' + b.dose : '')) + '</span></div>';
+      });
+    } else {
+      html += '<div class="empty" style="padding:8px 0 4px">本区间暂无注射记录</div>';
+    }
+    html += '</div>';
+
+    if (photos.length) {
+      html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>照片</div>' +
+        '<span class="tiny">共 ' + photos.length + ' 张</span></div><div class="rec-photos">';
+      photos.forEach(function (p) {
+        html += '<img src="' + photoSrc(p.p, 200) + '" alt="">';
+      });
+      html += '</div></div>';
+    }
+
+    html += '<div class="card">' +
+      '<div class="tiny" style="line-height:1.7">本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。</div>' +
+      '<button class="btn soft block" style="margin-top:12px" data-act="exportVisitPng">' +
+      icon('download') + '导出图片（发给医生）</button>' +
+      '<button class="btn ghost block sm" style="margin-top:8px" data-act="exportVisitTxt">导出文字报告</button>' +
+      '</div>';
+
+    el('view-visit').innerHTML = html;
+  }
+
+  function visitLines(dates) {
+    var st = visitStats(dates);
+    var uct = latestUct();
+    var trigMap = countTagsIn('triggers', dates);
+    var medMap = medSummary(dates);
+    var lines = [];
+    lines.push('荨情记 · 就诊摘要');
+    lines.push('统计区间：' + dates[0] + ' 至 ' + dates[dates.length - 1] + '（' + dates.length + ' 天）');
+    lines.push('上次就诊：' + (data.settings.lastVisit || '未记录'));
+    lines.push('');
+    lines.push('发作天数：' + st.attackDays + ' 天');
+    lines.push('UAS 累计：' + st.sum + ' 分，日均 ' + st.avg.toFixed(1) + ' 分（0-6）');
+    lines.push('UAS7（近 7 天）：' + st.uas7 + '/42');
+    lines.push('最重一天：' + (st.worstDate ? fmtDateCN(st.worstDate) + ' ' + st.worst + '/6' : '无'));
+    lines.push('服药次数：' + st.meds + ' 次');
+    lines.push('生物制剂注射：' + st.bios + ' 次');
+    if (uct) {
+      var us = uctScore(uct);
+      lines.push('UCT 控制评估：' + us + '/16（' + uctGrade(us) + '，' + uct.date + '）');
+    } else {
+      lines.push('UCT 控制评估：未评估');
+    }
+    lines.push('');
+    lines.push('【可疑诱因】');
+    var tks = sortedKeys(trigMap, 6);
+    if (tks.length) tks.forEach(function (k) { lines.push(k + '：' + trigMap[k] + ' 次'); });
+    else lines.push('（本区间暂无记录）');
+    lines.push('');
+    lines.push('【用药情况】');
+    var mks = sortedKeys(medMap, 8);
+    if (mks.length) mks.forEach(function (k) { lines.push(k + '：' + medMap[k] + ' 次'); });
+    else lines.push('（本区间暂无记录）');
+    lines.push('');
+    lines.push('【生物制剂】');
+    var bios = data.bioLogs.filter(function (b) { return dates.indexOf(b.date) >= 0; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (bios.length) {
+      bios.forEach(function (b) {
+        lines.push(b.date + '  ' + b.name + (b.dose ? ' ' + b.dose : ''));
+      });
+    } else {
+      lines.push('（本区间暂无记录）');
+    }
+    lines.push('');
+    lines.push('说明：本摘要由本人记录整理，仅用于就诊沟通，不作为诊断依据。');
+    return lines;
+  }
+
+  function exportVisitTxt() {
+    var dates = visitDates(state.visitRange || (data.settings.lastVisit ? 'since' : '4w'));
+    var name = '荨情记_就诊摘要_' + today() + '.txt';
+    var content = visitLines(dates).join('\r\n');
+    if (window.I18N) {
+      name = I18N.fileName(name);
+      content = I18N.exportText(content);
+    }
+    var res = A('exportFile', name, 'text/plain', content);
+    toast(res ? '已导出到 ' + res : '导出失败');
+  }
+
+  function rrect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  function exportVisitPng() {
+    var range = state.visitRange || (data.settings.lastVisit ? 'since' : '4w');
+    var dates = visitDates(range);
+    var st = visitStats(dates);
+    var uct = latestUct();
+    var trigMap = countTagsIn('triggers', dates);
+    var medMap = medSummary(dates);
+    var trig = sortedKeys(trigMap, 5);
+    var meds = sortedKeys(medMap, 5);
+    var photos = photosIn(dates).slice(0, 3);
+    var isEn = !!(window.I18N && I18N.lang === 'en');
+
+    var W = 750, PAD = 44;
+    var nTrig = Math.max(trig.length, 1), nMed = Math.max(meds.length, 1);
+    var H = 150 + 24 + 3 * 96 + 70 + 34 + 40 + 190 + 46 +
+      (28 + nTrig * 48) + 40 + (28 + nMed * 48) + (photos.length ? 40 + 226 : 0) + 118;
+
+    var cv = document.createElement('canvas');
+    cv.width = W * 2;
+    cv.height = H * 2;
+    var g = cv.getContext('2d');
+    g.scale(2, 2);
+    g.fillStyle = '#F5F9F8';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2FA79E';
+    g.fillRect(0, 0, W, 132);
+
+    function font(size, weight) {
+      g.font = (weight || 400) + ' ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    }
+    function txt(s, x, yy, size, color, weight) {
+      font(size, weight);
+      g.fillStyle = color || '#17232E';
+      g.textBaseline = 'top';
+      g.fillText(s, x, yy);
+    }
+    function T(s) {
+      if (!isEn) return s;
+      var v = I18N.t(s);
+      return v === null || v === undefined ? s : v;
+    }
+    function unit(n) {
+      return n + (isEn ? '' : ' 次');
+    }
+
+    txt(T('荨情记 · 就诊摘要'), PAD, 34, 30, '#fff', 700);
+    var rangeText = isEn
+      ? (dates[0] + ' – ' + dates[dates.length - 1] + ' (' + dates.length + ' days)')
+      : (dates[0] + ' 至 ' + dates[dates.length - 1] + '（' + dates.length + ' 天）');
+    txt(rangeText, PAD, 80, 17, 'rgba(255,255,255,.88)');
+    g.textAlign = 'right';
+    txt(T('供就诊沟通使用'), W - PAD, 82, 15, 'rgba(255,255,255,.75)');
+    g.textAlign = 'left';
+
+    var metrics = [
+      ['发作天数', st.attackDays + ' / ' + st.days + (isEn ? ' days' : ' 天')],
+      ['日均 UAS', (st.sum ? st.avg.toFixed(1) : '0') + ' / 6'],
+      ['UAS7（近 7 天）', st.uas7 + ' / 42'],
+      ['最重一天', (st.worst || 0) + ' / 6'],
+      ['服药次数', unit(st.meds)],
+      ['生物制剂注射', unit(st.bios)]
+    ];
+    var y = 150;
+    for (var i = 0; i < metrics.length; i++) {
+      var col = i % 2, row = Math.floor(i / 2);
+      var x = PAD + col * ((W - PAD * 2) / 2);
+      var yy = y + row * 96;
+      txt(T(metrics[i][0]), x, yy, 16, '#5D6E7E');
+      txt(metrics[i][1], x, yy + 26, 27, '#17232E', 700);
+    }
+
+    y = 150 + 24 + 3 * 96;
+    g.fillStyle = '#E5F6F3';
+    rrect(g, PAD, y, W - PAD * 2, 70, 16);
+    g.fill();
+    txt(T('控制评估'), PAD + 22, y + 13, 15, '#5D6E7E');
+    if (uct) {
+      var us = uctScore(uct);
+      txt(us + ' / 16', PAD + 22, y + 32, 22, us >= 12 ? '#3E9B6C' : '#D98A2B', 700);
+      g.textAlign = 'right';
+      txt(T(uctGrade(us)) + ' · ' + uct.date, W - PAD - 22, y + 26, 16, '#5D6E7E');
+      g.textAlign = 'left';
+    } else {
+      txt(T('未评估'), PAD + 22, y + 32, 20, '#93A2B0', 600);
+    }
+
+    y += 70 + 40;
+    txt(T('每日 UAS'), PAD, y, 17, '#17232E', 650);
+    y += 34;
+
+    var boxW = W - PAD * 2, boxH = 150;
+    var n = dates.length;
+    var gap = n > 40 ? 1 : 3;
+    var bw = Math.max(1, (boxW - gap * (n - 1)) / n);
+    for (var d = 0; d < n; d++) {
+      var v = dayUAS(dates[d]);
+      var h = Math.max(2, v / 6 * boxH);
+      g.fillStyle = v === 0 ? '#DCE7E5' : '#2FA79E';
+      g.fillRect(PAD + d * (bw + gap), y + boxH - h, bw, h);
+    }
+    g.fillStyle = '#E5EEEC';
+    g.fillRect(PAD, y + boxH, boxW, 1);
+    txt(dates[0].slice(5), PAD, y + boxH + 8, 13, '#93A2B0');
+    g.textAlign = 'right';
+    txt(dates[n - 1].slice(5), W - PAD, y + boxH + 8, 13, '#93A2B0');
+    g.textAlign = 'left';
+
+    y += boxH + 46;
+    txt(T('可疑诱因'), PAD, y, 17, '#17232E', 650);
+    y += 28;
+    if (trig.length) {
+      trig.forEach(function (k) {
+        txt(T(k), PAD, y, 16, '#5D6E7E');
+        g.textAlign = 'right';
+        txt(unit(trigMap[k]), W - PAD, y, 16, '#17232E', 600);
+        g.textAlign = 'left';
+        y += 48;
+      });
+    } else {
+      txt(T('本区间暂无数据'), PAD, y, 16, '#93A2B0');
+      y += 48;
+    }
+
+    y += 40;
+    txt(T('用药情况'), PAD, y, 17, '#17232E', 650);
+    y += 28;
+    if (meds.length) {
+      meds.forEach(function (k) {
+        txt(T(k), PAD, y, 16, '#5D6E7E');
+        g.textAlign = 'right';
+        txt(unit(medMap[k]), W - PAD, y, 16, '#17232E', 600);
+        g.textAlign = 'left';
+        y += 48;
+      });
+    } else {
+      txt(T('本区间暂无服药记录'), PAD, y, 16, '#93A2B0');
+      y += 48;
+    }
+
+    function finish() {
+      var fy = H - 118;
+      g.fillStyle = '#E5EEEC';
+      g.fillRect(PAD, fy - 24, W - PAD * 2, 1);
+      txt(T('本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。'), PAD, fy, 14, '#93A2B0');
+      var b64 = cv.toDataURL('image/png').split(',')[1];
+      var name = '荨情记_就诊摘要_' + today() + '.png';
+      if (window.I18N) name = I18N.fileName(name);
+      var res = A('exportImage', name, b64);
+      toast(res ? '已导出到 ' + res : '导出失败');
+    }
+
+    if (!photos.length) { finish(); return; }
+
+    y += 40;
+    txt(T('照片'), PAD, y, 17, '#17232E', 650);
+    y += 34;
+    var size = 190;
+    var loaded = 0, total = photos.length;
+    photos.forEach(function (p, idx) {
+      var im = new Image();
+      im.onload = function () {
+        try { g.drawImage(im, PAD + idx * (size + 24), y, size, size); } catch (e) {}
+        if (++loaded === total) finish();
+      };
+      im.onerror = function () { if (++loaded === total) finish(); };
+      im.src = photoSrc(p.p, 400);
+    });
+  }
+
   function exportReport() {
     var range = state.reportRange || 'week';
     var dates = periodDates(range);
@@ -1024,6 +1609,13 @@
     lines.push('伴胃痛/烧心：' + cur.stomachDays + ' 天');
     var d = cur.attackDays - prev.attackDays;
     lines.push('与上期对比：发作天数 ' + (d > 0 ? '+' : '') + d + ' 天');
+    var uct = latestUct();
+    if (uct) {
+      var uctVal = uctScore(uct);
+      lines.push('UCT 控制评估：' + uctVal + '/16（' + uctGrade(uctVal) + '，' + uct.date + '）');
+    } else {
+      lines.push('UCT 控制评估：未评估');
+    }
     lines.push('');
     lines.push('【每日记录】');
     var hasDaily = false;
@@ -1716,6 +2308,13 @@
       lines.push(csvLine([b.date, b.name, b.dose || '', b.site || '', b.nextDate || '', b.note || '']));
     });
     lines.push('');
+    lines.push('【UCT 控制评估】');
+    lines.push(csvLine(['评估日期', '题目1', '题目2', '题目3', '题目4', '总分(0-16)', '控制情况']));
+    (data.uctLogs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (u) {
+      var s = uctScore(u);
+      lines.push(csvLine([u.date].concat(u.a || [], [s, uctGrade(s)])));
+    });
+    lines.push('');
     lines.push('【饮食记录】');
     lines.push(csvLine(['日期', '食物种类']));
     (data.foodLogs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (f) {
@@ -2060,6 +2659,43 @@
       case 'exportReport':
         exportReport();
         break;
+      case 'uctNew':
+        closeSheet();
+        setTimeout(function () { openUctForm(); }, 50);
+        break;
+      case 'uctPick':
+        if (draft.uct) {
+          var uDate = el('u-date');
+          if (uDate && uDate.value) draft.uct.date = uDate.value;
+          draft.uct.a[Number(t.dataset.i)] = Number(t.dataset.v);
+          renderUctForm();
+        }
+        break;
+      case 'uctSave':
+        saveUct();
+        break;
+      case 'visitOpen':
+        openVisit();
+        break;
+      case 'visitBack':
+        switchTab('stats');
+        break;
+      case 'visitRange':
+        state.visitRange = t.dataset.v;
+        renderVisit();
+        break;
+      case 'visitMarkToday':
+        data.settings.lastVisit = today();
+        save();
+        renderVisit();
+        toast('已标记今天为就诊日');
+        break;
+      case 'exportVisitPng':
+        exportVisitPng();
+        break;
+      case 'exportVisitTxt':
+        exportVisitTxt();
+        break;
       case 'exportJson':
         closeSheet();
         setTimeout(exportJson, 100);
@@ -2123,6 +2759,7 @@
   /* 返回键（Android 调用） */
   window.__back = function () {
     if (state.sheetOpen) { closeSheet(); return true; }
+    if (state.tab === 'visit') { switchTab('stats'); return true; }
     if (state.tab !== 'home') { switchTab('home'); return true; }
     return false;
   };
@@ -2144,6 +2781,7 @@
     if (!hasAndroid) {
       document.title = '荨情记（预览）';
     }
+    setTimeout(maybePromptUct, 800);
   }
 
   boot();

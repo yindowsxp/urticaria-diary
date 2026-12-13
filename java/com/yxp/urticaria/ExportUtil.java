@@ -15,7 +15,15 @@ import java.nio.charset.StandardCharsets;
 public class ExportUtil {
 
     static String save(Context c, String name, String mime, String content) throws Exception {
-        byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
+        return write(c, name, mime, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static String saveBase64(Context c, String name, String mime, String base64) throws Exception {
+        byte[] bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+        return write(c, name, mime, bytes);
+    }
+
+    private static String write(Context c, String name, String mime, byte[] bytes) throws Exception {
         if (Build.VERSION.SDK_INT >= 29) {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);

@@ -8,6 +8,8 @@
 - 提醒：每日服药多时段提醒、生物制剂注射前一天与当天两次提醒
 - 饮食：每日记录易致敏食物类别，对照发作规律
 - 统计：UAS7、周/月报告、诱因与部位排行、14 天趋势
+- 控制评估：UCT 四题自评（近 4 周），每月提示，保留近 6 次趋势
+- 就诊摘要：按“上次就诊以来 / 近 4 周 / 近 3 个月”整理趋势、用药、注射与照片，可导出图片给医生
 - 导出：CSV 表格、TXT 周期报告、JSON 备份与恢复
 
 ## 预览
@@ -64,6 +66,8 @@ This app is for personal symptom tracking and reference only. It does not provid
 - Reminders: multiple daily medication times; biologic reminders the day before and on injection day
 - Food diary: one-tap logging of common trigger foods to compare with flare-ups
 - Stats: UAS7 weekly score, weekly/monthly reports, trigger and area rankings, 14-day trend
+- Control check: 4-item UCT self-assessment for the last 4 weeks, monthly prompt, last 6 results
+- Visit summary: since last visit / last 4 weeks / last 3 months, exportable as an image for your doctor
 - Export: CSV spreadsheet, TXT period report for your doctor, JSON backup and restore
 - Bilingual UI: switch between 中文 and English in Settings → 语言 / Language
 
