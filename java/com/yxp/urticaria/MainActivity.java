@@ -5,9 +5,9 @@ import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.biometrics.BiometricPrompt;
@@ -20,6 +20,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -32,6 +33,8 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -52,6 +55,7 @@ public class MainActivity extends Activity {
     private View lockOverlay;
     private String pendingPhotoCb;
     private Uri pendingCameraUri;
+    private File pendingCameraFile;
     private boolean pendingCamera;
     private boolean pageReady;
     private boolean pendingQuick;
@@ -156,6 +160,7 @@ public class MainActivity extends Activity {
 
     private void setupWindow() {
         Window w = getWindow();
+        w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         w.setStatusBarColor(Color.parseColor("#F5F9F8"));
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -211,15 +216,48 @@ public class MainActivity extends Activity {
                 deliverAppLockResult(false, "请先解锁应用");
                 return;
             }
-            boolean saved = getSharedPreferences(LOCK_PREFERENCES, Context.MODE_PRIVATE)
-                    .edit().putBoolean(KEY_APP_LOCK, false).commit();
-            if (saved) {
-                hideLockOverlay();
+            if (!isAppLockEnabled()) {
                 deliverAppLockResult(true, "");
-            } else {
-                deliverAppLockResult(false, "无法保存应用锁设置");
+                return;
+            }
+            startAuthentication("disable");
+        });
+    }
+
+    String appVersionName() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName == null ? "1.12.0" : info.versionName;
+        } catch (Exception e) {
+            return "1.12.0";
+        }
+    }
+
+    void openUrl(String url) {
+        if (url == null || url.length() == 0) {
+            return;
+        }
+        runOnUiThread(() -> {
+            try {
+                externalActivity = true;
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                toastOnUi("无法打开链接");
             }
         });
+    }
+
+    void clearAllData() {
+        if (PrivacyActions.shouldDeletePhotosOnWipe()) {
+            PhotoStore.deleteAll(this);
+        }
+        if (PrivacyActions.shouldDisableLockOnWipe()) {
+            getSharedPreferences(LOCK_PREFERENCES, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_APP_LOCK, false).commit();
+            locked = false;
+            hideLockOverlay();
+        }
     }
 
     private void lockNow() {
@@ -303,13 +341,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String authSubtitle() {
+        if ("enable".equals(authPurpose)) {
+            return "验证身份后开启应用锁";
+        }
+        if ("disable".equals(authPurpose)) {
+            return "验证身份后关闭应用锁";
+        }
+        return "验证身份后查看个人记录";
+    }
+
+    private String authCredentialSubtitle() {
+        if ("enable".equals(authPurpose)) {
+            return "验证设备凭据后开启应用锁";
+        }
+        if ("disable".equals(authPurpose)) {
+            return "验证设备凭据后关闭应用锁";
+        }
+        return "验证设备凭据后查看个人记录";
+    }
+
     private void startBiometricAuthentication() {
         try {
-            String subtitle = "enable".equals(authPurpose)
-                    ? "验证身份后开启应用锁" : "验证身份后查看个人记录";
             BiometricPrompt.Builder builder = new BiometricPrompt.Builder(this)
                     .setTitle("荨情记应用锁")
-                    .setSubtitle(subtitle);
+                    .setSubtitle(authSubtitle());
             if (Build.VERSION.SDK_INT >= 29) {
                 builder.setDeviceCredentialAllowed(true);
             } else {
@@ -346,8 +402,7 @@ public class MainActivity extends Activity {
     private void startDeviceCredentialAuthentication() {
         KeyguardManager keyguard = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
         Intent intent = keyguard == null ? null : keyguard.createConfirmDeviceCredentialIntent(
-                "荨情记应用锁", "enable".equals(authPurpose)
-                        ? "验证设备凭据后开启应用锁" : "验证设备凭据后查看个人记录");
+                "荨情记应用锁", authCredentialSubtitle());
         if (intent == null) {
             finishAuthenticationError("请先在系统设置中启用锁屏密码、图案或 PIN");
             return;
@@ -368,6 +423,13 @@ public class MainActivity extends Activity {
             boolean saved = getSharedPreferences(LOCK_PREFERENCES, Context.MODE_PRIVATE)
                     .edit().putBoolean(KEY_APP_LOCK, true).commit();
             deliverAppLockResult(saved, saved ? "" : "无法保存应用锁设置");
+        } else if ("disable".equals(purpose)) {
+            boolean saved = getSharedPreferences(LOCK_PREFERENCES, Context.MODE_PRIVATE)
+                    .edit().putBoolean(KEY_APP_LOCK, false).commit();
+            if (saved) {
+                hideLockOverlay();
+            }
+            deliverAppLockResult(saved, saved ? "" : "无法保存应用锁设置");
         } else if ("unlock".equals(purpose)) {
             hideLockOverlay();
         }
@@ -377,6 +439,8 @@ public class MainActivity extends Activity {
         String purpose = authPurpose;
         resetAuthentication();
         if ("enable".equals(purpose)) {
+            deliverAppLockResult(false, message);
+        } else if ("disable".equals(purpose)) {
             deliverAppLockResult(false, message);
         } else if (locked) {
             showLockOverlay();
@@ -578,38 +642,38 @@ public class MainActivity extends Activity {
     // ---------- 拍照 / 选图 ----------
 
     void startCamera(final String cb) {
-        runOnUiThread(() -> {
-            if (Build.VERSION.SDK_INT < 29
-                    && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                pendingPhotoCb = cb;
-                pendingCamera = true;
-                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
-                return;
-            }
-            launchCamera(cb);
-        });
+        runOnUiThread(() -> launchCamera(cb));
     }
 
     private void launchCamera(String cb) {
         try {
-            ContentValues cv = new ContentValues();
-            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "urti_" + System.currentTimeMillis() + ".jpg");
-            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-            if (Build.VERSION.SDK_INT >= 29) {
-                cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/UrticariaDiary");
+            File dir = new File(getCacheDir(), "camera_tmp");
+            if (!dir.exists()) {
+                dir.mkdirs();
             }
-            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-            if (uri == null) {
+            File out = new File(dir, "urti_" + System.currentTimeMillis() + ".jpg");
+            if (!out.createNewFile()) {
                 deliverPhoto(cb, null, "无法创建照片文件");
                 return;
             }
+            Uri uri = CameraFileProvider.uriFor(out);
             pendingCameraUri = uri;
+            pendingCameraFile = out;
             pendingPhotoCb = cb;
             pendingCamera = true;
 
             Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             intent.putExtra(MediaStore.EXTRA_OUTPUT, uri);
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try {
+                List<android.content.pm.ResolveInfo> list = getPackageManager()
+                        .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
+                for (android.content.pm.ResolveInfo ri : list) {
+                    grantUriPermission(ri.activityInfo.packageName, uri,
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                }
+            } catch (Exception ignored) {
+            }
             markExternalActivity();
             startActivityForResult(intent, REQ_CAMERA);
         } catch (ActivityNotFoundException e) {
@@ -645,20 +709,19 @@ public class MainActivity extends Activity {
             Uri uri = pendingCameraUri;
             pendingCameraUri = null;
             if (resultCode == RESULT_OK && uri != null) {
-                savePhoto(uri, pendingPhotoCb);
+                savePhoto(uri, pendingPhotoCb, true);
             } else {
-                if (uri != null) {
-                    try {
-                        getContentResolver().delete(uri, null, null);
-                    } catch (Exception ignored) {
-                    }
+                File f = pendingCameraFile;
+                pendingCameraFile = null;
+                if (f != null && f.exists()) {
+                    f.delete();
                 }
                 deliverPhoto(pendingPhotoCb, null, "");
             }
             pendingPhotoCb = null;
         } else if (requestCode == REQ_PICK) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                savePhoto(data.getData(), pendingPhotoCb);
+                savePhoto(data.getData(), pendingPhotoCb, false);
             } else {
                 deliverPhoto(pendingPhotoCb, null, "");
             }
@@ -699,7 +762,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void savePhoto(final Uri uri, final String cb) {
+    private void savePhoto(final Uri uri, final String cb, final boolean fromCamera) {
+        final File camFile = pendingCameraFile;
+        pendingCameraFile = null;
         final String target = cb;
         new Thread(() -> {
             String name = null;
@@ -709,11 +774,9 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 err = "照片保存失败：" + e.getMessage();
             }
-            if (uri.toString().startsWith("content://media/")) {
-                try {
-                    getContentResolver().delete(uri, null, null);
-                } catch (Exception ignored) {
-                }
+            // 只删除本应用自己创建的相机临时文件；从相册选择的 URI 绝不删除
+            if (PrivacyActions.shouldDeleteSourceUri(fromCamera) && camFile != null && camFile.exists()) {
+                camFile.delete();
             }
             final String n = name;
             final String e2 = err;

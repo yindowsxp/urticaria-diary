@@ -144,4 +144,8 @@ public class PhotoStore {
             f.delete();
         }
     }
+
+    static void deleteAll(Context c) {
+        PrivacyActions.deleteAllFiles(dir(c));
+    }
 }

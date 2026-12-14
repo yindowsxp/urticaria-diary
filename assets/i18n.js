@@ -141,8 +141,8 @@
     '每天': 'Every day',
     '工作日': 'Weekdays',
     '生物制剂提醒': 'Biologic reminders',
-    '注射当天 9:00 提醒，前一天 20:00 预告':
-      'Reminder at 9:00 on injection day, heads-up at 20:00 the day before',
+    '注射当天 9:00 提醒，前一天 20:00 预告；错过后开机补提醒一次':
+      'Reminder at 9:00 on injection day, heads-up at 20:00 the day before; one catch-up after reboot if missed',
     '暂无注射计划': 'No injection plan',
     '在「用药 - 生物制剂」中记录后自动生成':
       'Created automatically after logging under Meds - Biologics',
@@ -186,8 +186,8 @@
     '发生部位（可多选）': 'Areas (multi-select)',
     '可能诱因（可多选）': 'Possible triggers (multi-select)',
     '伴随症状': 'Other symptoms',
-    '若出现胸闷、呼吸困难、喉头水肿，请立即就医。':
-      'Seek emergency care if you have chest tightness, breathing difficulty or throat swelling.',
+    '出现胸闷、气短、喉头水肿，请立即急诊或拨打 120。':
+      'Seek emergency care or call 120 for chest tightness, shortness of breath, or throat swelling.',
     '当时的用药情况（选填）': 'Medication taken (optional)',
     '如：已服西替利嗪 1 片': 'e.g. took cetirizine 1 tablet',
     '备注（选填）': 'Notes (optional)',
@@ -263,6 +263,25 @@
     '所有发作、用药、提醒记录都会被删除，且无法恢复。建议先导出备份。':
       'All attacks, medications and reminders will be deleted permanently. Export a backup first.',
     '通知权限已开启': 'Notifications enabled',
+
+    /* 关于与版本更新 */
+    '关于': 'About',
+    '检查更新': 'Check for updates',
+    '问题反馈与建议': 'Feedback & suggestions',
+    '使用说明与安装帮助': 'Help & installation guide',
+    '查看源码仓库': 'View source repository',
+    '已是最新版本': 'You are on the latest version',
+    '检查更新失败，请稍后再试': 'Could not check for updates. Please try again later.',
+    '暂无稳定更新': 'No stable update available',
+    '当前环境不支持检查更新': 'Update checking is unavailable in this environment',
+    '更新日志': 'Release notes',
+    '（无更新说明）': '(no release notes)',
+    '立即更新': 'Update now',
+    '下次再说': 'Maybe later',
+    '由独立开发者维护，开源免费，专为慢性荨麻疹病友记录与复诊设计。所有记录仅保存在本机。':
+      'Maintained by an independent developer, free and open source, made for people tracking chronic urticaria for visits. All records stay on this device.',
+    '本应用仅用于个人症状记录与就医参考，不构成医疗建议。出现胸闷、呼吸困难、舌或喉头肿胀等情况，请立即急诊或拨打 120。':
+      'This app is for personal symptom tracking and reference only, not medical advice. Seek emergency care or call 120 for chest tightness, breathing difficulty, or tongue / throat swelling.',
 
     /* 删除确认 */
     '删除这条记录？': 'Delete this entry?',
@@ -449,11 +468,14 @@
 
     /* 每日记录提醒与首页打卡 */
     '每日记录提醒': 'Daily log reminder',
-    '当天已记录不再提醒；未记录会稍晚补提醒一次（不跨天）。':
-      'No reminder once today is logged. If not, one gentle follow-up later the same day.',
+    '当天已记录不再提醒；未记录会稍晚补提醒一次（可跨到次日）。':
+      'No reminder once today is logged. If not, one gentle follow-up later (may cross midnight).',
     '与同一时间的服药提醒合并为一条通知，点开即可评分。':
       'Combined with medication reminders at the same time. Tap the notification to score today.',
     '本周 UAS7': 'This week’s UAS7',
+    '与上期同期发作': 'vs same period previously',
+    '计分说明：当日多次记录取最高分；UAS7 缺日不计为 0，未满 7 天标记为不完整。':
+      'Scoring: the highest score per day is used; missing UAS7 days are not counted as 0; fewer than 7 days is marked incomplete.',
     '每天记一次，周评分更完整': 'One entry a day makes the weekly score more complete',
     '今日无症状': 'No symptoms today',
     '没有风团和瘙痒，也可以一键打卡': 'No wheals or itch? Log it with one tap',
@@ -575,8 +597,8 @@
     /* 血管性水肿 */
     '血管性水肿': 'Angioedema',
     '记录水肿': 'Log swelling',
-    '单独记录眼睑、口唇、舌、喉头等深部肿胀；舌或喉头肿胀需立即急诊。':
-      'Log deeper swelling of eyelids, lips, tongue, throat and other areas separately. Tongue or throat swelling needs emergency care now.',
+    '单独记录眼睑、口唇、舌、喉头等深部肿胀。':
+      'Log deeper swelling of eyelids, lips, tongue, throat and other areas separately.',
     '暂无血管性水肿记录': 'No angioedema records',
     '编辑血管性水肿记录': 'Edit angioedema record',
     '记录血管性水肿': 'Log angioedema',
@@ -590,8 +612,7 @@
     '手足': 'Hands / feet', '生殖器': 'Genitals', '腹部': 'Abdomen', '其他': 'Other',
     '紧急': 'Emergency',
     '气道警示': 'Airway warning',
-    '可能气道受累，请立即急诊或拨打120。不要仅等待或自行观察。':
-      'The airway may be involved. Go to an emergency department or call 120 now. Do not just wait or observe.',
+    '可能气道受累。': 'The airway may be involved.',
     '可能气道受累，请立即急诊或拨打120':
       'The airway may be involved. Go to an emergency department or call 120 now',
     '请选择肿胀部位': 'Please choose at least one swelling area',
@@ -777,7 +798,21 @@
     }],
     [/^(.+)：(\d+) 次$/, function (m) {
       return (translateOne(m[1]) || m[1]) + ': ' + m[2];
-    }]
+    }],
+    [/^不完整 (\d+)\/(\d+)（缺日不计为 0）$/, function (m) {
+      return 'Incomplete ' + m[1] + '/' + m[2] + ' (missing days not counted as 0)';
+    }],
+    [/^不完整 (\d+)\/(\d+)$/, function (m) {
+      return 'Incomplete ' + m[1] + '/' + m[2];
+    }],
+    [/^已记录 (\d+) \/ 7 天，缺日不计为 0$/, function (m) {
+      return 'Logged ' + m[1] + ' / 7 days; missing days are not counted as 0';
+    }],
+    [/^与上期同期对比：发作天数 ([+-]?\d+) 天$/, function (m) {
+      return 'vs same period previously: attack days ' + m[1];
+    }],
+    [/^版本 v(.+)$/, function (m) { return 'Version v' + m[1]; }],
+    [/^发现新版本 (.+)$/, function (m) { return 'New version ' + m[1]; }]
   ];
 
   function translateOne(raw) {
@@ -933,6 +968,9 @@
     [/^荨情记 · 就诊摘要$/, function () { return 'XunQingJi · Visit summary'; }],
     [/^上次就诊：(.*)$/, function (m) { return 'Last visit: ' + m[1]; }],
     [/^UAS7（近 7 天）：(\d+)\/42$/, function (m) { return 'UAS7 (last 7 days): ' + m[1] + '/42'; }],
+    [/^UAS7（近 7 天）：不完整 (\d+)\/(\d+)（缺日不计为 0）$/, function (m) {
+      return 'UAS7 (last 7 days): incomplete ' + m[1] + '/' + m[2] + ' (missing days not counted as 0)';
+    }],
     [/^UCT 控制评估：(\d+)\/16（(.+)，(.+)）$/, function (m) {
       return 'UCT: ' + m[1] + '/16 (' + (MAP[m[2]] || m[2]) + ', ' + m[3] + ')';
     }],
@@ -951,11 +989,21 @@
       return 'Latest angioedema: ' + m[1] + ' ' + m[2] + ' (' + (areas || m[3]) + ', ' + (MAP[m[4]] || m[4]) + ')';
     }],
     [/^【可疑诱因】$/, function () { return '[Possible triggers]'; }],
+    [/^【急诊提示】$/, function () { return '[Emergency]'; }],
     [/^【用药情况】$/, function () { return '[Medications]'; }],
     [/^【生物制剂】$/, function () { return '[Biologics]'; }],
     [/^（本区间暂无记录）$/, function () { return '(no records in this period)'; }],
     [/^说明：本摘要由本人记录整理，仅用于就诊沟通，不作为诊断依据。$/, function () {
       return 'Note: compiled from my own logs for discussion at a visit. Not a diagnosis.';
+    }],
+    [/^不完整 (\d+)\/(\d+)（缺日不计为 0）$/, function (m) {
+      return 'Incomplete ' + m[1] + '/' + m[2] + ' (missing days not counted as 0)';
+    }],
+    [/^计分说明：当日多次记录取最高分；UAS7 缺日不计为 0，未满 7 天标记为不完整。$/, function () {
+      return 'Scoring: highest score per day; missing UAS7 days are not counted as 0; fewer than 7 days is incomplete.';
+    }],
+    [/^与上期同期对比：发作天数 ([+-]?\d+) 天$/, function (m) {
+      return 'vs same period previously: attack days ' + m[1];
     }],
     [/^(.+)：(\d+) 次$/, function (m) { return (MAP[m[1]] || m[1]) + ': ' + m[2]; }]
   ];

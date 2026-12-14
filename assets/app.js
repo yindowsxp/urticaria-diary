@@ -57,6 +57,9 @@
       try { localStorage.setItem('urti_applock', '0'); } catch (e) {}
       setTimeout(function () { window.__onAppLockResult && window.__onAppLockResult(true, ''); }, 0);
     },
+    appVersion: function () { return '1.13.0'; },
+    openUrl: function (url) { try { window.open(url, '_blank'); } catch (e) {} },
+    clearAllData: function () { try { localStorage.removeItem('urti_data'); } catch (e) {} },
     backupStatus: function () {
       return JSON.stringify({
         dir: window.__mockBackupDirectory || '',
@@ -141,6 +144,14 @@
   var SLEEP_QUALITIES = ['好', '一般', '差'];
   var MENSTRUAL_STATES = ['不适用', '经期', '经期前', '排卵期'];
   var AE_AREAS = ['眼睑', '口唇', '舌', '喉头', '面部', '手足', '生殖器', '腹部', '其他'];
+
+  /* 统一急诊提示：胸闷 / 气短 / 喉头水肿在 UI、报告与 PDF 中使用同一句话 */
+  var EMERGENCY_NOTICE = '出现胸闷、气短、喉头水肿，请立即急诊或拨打 120。';
+  var EMERGENCY_NOTICE_EN = 'Seek emergency care or call 120 for chest tightness, shortness of breath, or throat swelling.';
+  function emergencyNotice() {
+    return (typeof window !== 'undefined' && window.I18N && window.I18N.lang === 'en')
+      ? EMERGENCY_NOTICE_EN : EMERGENCY_NOTICE;
+  }
   var AE_SEVERITIES = ['轻度', '中度', '重度', '紧急'];
   var WHEAL_LABEL = ['无风团', '<20个', '20-50个', '>50个'];
   var ITCH_LABEL = ['不痒', '轻微', '明显', '剧烈'];
@@ -162,8 +173,26 @@
     '把担心写下来交给医生判断，不必一个人扛。',
     '今天也要好好吃饭、好好呼吸、好好生活。',
     '皮肤每天都在变，一天的不适不代表治疗无效。',
-    '心情放松时，身体的“警报”也会少响几次。'
+    '心情放松时，身体的“警报”也会少响几次。',
+    '世界很美好，出去走走，晒晒太阳，吹吹风。',
+    '别困在自己的情绪里，给坏心情一点出去透气的机会。',
+    '好久没找朋友聊聊天了吧，去叙叙旧，说说最近的日子。',
+    '看看窗外的树、云和路人，生活不只有痒和烦恼。',
+    '给自己一点温柔，就像照顾一个正在生病的朋友。',
+    '把注意力从皮肤上挪开一会儿，去听一首歌、喝一杯温水。',
+    '慢一点没关系，你正在朝好起来的方向走。',
+    '今天也值得被好好对待，从一口热饭和一次深呼吸开始。',
+    '记得适当补点维生素 D，阳光、饮食和规律作息也很重要。'
   ];
+
+  function randomQuoteIndex(exclude) {
+    if (QUOTES.length <= 1) return 0;
+    var i = exclude;
+    while (i === exclude) {
+      i = Math.floor(Math.random() * QUOTES.length);
+    }
+    return i;
+  }
   var MED_PRESETS = ['西替利嗪', '氯雷他定', '依巴斯汀', '左西替利嗪', '非索非那定', '奥马珠单抗', '泼尼松'];
   var WEEK = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -292,6 +321,44 @@
 
   /* ================= 计算 ================= */
   function uas(a) { return (Number(a.wheals) || 0) + (Number(a.itch) || 0); }
+
+  function attacksOnDate(date) {
+    return data.attacks.filter(function (a) { return a.date === date; });
+  }
+
+  function dayUasFromAttacks(attacks, date) {
+    var list = (attacks || []).filter(function (a) { return a.date === date; });
+    if (!list.length) return 0;
+    return Math.max.apply(null, list.map(uas));
+  }
+
+  function uas7Summary(dates) {
+    return uas7SummaryFromAttacks(data.attacks, dates);
+  }
+
+  function uas7SummaryFromAttacks(attacks, dates) {
+    var list = dates || [];
+    var recorded = list.filter(function (d) {
+      return (attacks || []).some(function (a) { return a.date === d; });
+    });
+    var sum = recorded.reduce(function (s, d) {
+      return s + dayUasFromAttacks(attacks, d);
+    }, 0);
+    return {
+      totalDays: list.length,
+      recordedDays: recorded.length,
+      sum: sum,
+      complete: recorded.length === list.length && list.length > 0,
+      incomplete: recorded.length < list.length
+    };
+  }
+
+  function uas7Grade(s) {
+    if (s === 0) return '控制良好';
+    if (s <= 15) return '轻度活动';
+    if (s <= 27) return '中度活动';
+    return '重度活动';
+  }
 
   function sevLevel(v) {
     if (!v) return 0;
@@ -510,8 +577,8 @@
     /* 每日心语 */
     var qi = state.quoteIndex;
     if (qi === null || qi === undefined) {
-      var dayOfYear = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
-      qi = dayOfYear % QUOTES.length;
+      qi = randomQuoteIndex(null);
+      state.quoteIndex = qi;
     }
     html += '<div class="quote-card">' +
       '<div class="quote-mark">“</div>' +
@@ -949,7 +1016,7 @@
       '<button class="switch' + (recordOn ? ' on' : '') + '" data-act="recordToggle" aria-label="每日记录提醒"></button></div>' +
       '<div class="record-rem-main">' +
       '<input type="time" id="record-time" value="' + esc(recordTime) + '"' + (recordOn ? '' : ' disabled') + '>' +
-      '<div class="record-rem-copy">当天已记录不再提醒；未记录会稍晚补提醒一次（不跨天）。</div>' +
+      '<div class="record-rem-copy">当天已记录不再提醒；未记录会稍晚补提醒一次（可跨到次日）。</div>' +
       '</div>' +
       '<div class="tiny" style="margin-top:10px;line-height:1.6">与同一时间的服药提醒合并为一条通知，点开即可评分。</div>' +
       '</div>';
@@ -987,7 +1054,7 @@
         ? '<div class="item" style="padding-top:0">' +
         '<div class="item-ico">' + icon('syringe') + '</div>' +
         '<div class="item-body"><div class="item-title">' + esc(bio.name) + ' 下次 ' + esc(bio.nextDate) + '</div>' +
-        '<div class="item-sub">注射当天 9:00 提醒，前一天 20:00 预告</div></div>' +
+        '<div class="item-sub">注射当天 9:00 提醒，前一天 20:00 预告；错过后开机补提醒一次</div></div>' +
         '<button class="switch' + (data.settings.bioPreAlert !== false ? ' on' : '') + '" data-act="bioPreAlert"></button>' +
         '</div>'
         : '<div class="empty"><b>暂无注射计划</b>在「用药 - 生物制剂」中记录后自动生成</div>') +
@@ -1027,8 +1094,7 @@
   /* ================= 统计页 ================= */
   function renderStats() {
     var d7 = lastNDays(7);
-    var uas7 = d7.reduce(function (s, d) { return s + dayUAS(d); }, 0);
-    var grade = uas7 === 0 ? '控制良好' : uas7 <= 15 ? '轻度活动' : uas7 <= 27 ? '中度活动' : '重度活动';
+    var uas7Info = uas7Summary(d7);
 
     var d30 = lastNDays(30);
     var attackDays = d30.filter(function (d) { return dayUAS(d) > 0; }).length;
@@ -1037,14 +1103,24 @@
     var worst = d30.reduce(function (m, d) { return Math.max(m, dayUAS(d)); }, 0);
     var medCount = data.medLogs.filter(function (m) { return m.date >= d30[0]; }).length;
 
+    var uas7Head = '<div class="card-h"><div class="card-t"><span class="dot"></span>UAS7 周评分</div>';
+    if (uas7Info.complete) {
+      var grade = uas7Grade(uas7Info.sum);
+      uas7Head += '<span class="sev s' + sevLevel(uas7Info.sum / 7) + '"><i></i>' + grade + '</span></div>' +
+        '<div style="display:flex;align-items:baseline;gap:8px">' +
+        '<div style="font-size:34px;font-weight:700;letter-spacing:-.03em">' + uas7Info.sum + '</div>' +
+        '<div class="muted" style="font-size:12.5px">/ 42 分（近 7 天每日评分之和）</div></div>' +
+        '<div class="tiny" style="margin-top:8px">0 分：无风团无瘙痒 · ≤15：轻度 · 16-27：中度 · ≥28：重度</div>';
+    } else {
+      uas7Head += '<span class="tag soft">不完整 ' + uas7Info.recordedDays + '/7</span></div>' +
+        '<div style="display:flex;align-items:baseline;gap:8px">' +
+        '<div style="font-size:34px;font-weight:700;letter-spacing:-.03em">' + uas7Info.sum + '</div>' +
+        '<div class="muted" style="font-size:12.5px">已记录 ' + uas7Info.recordedDays + ' / 7 天，缺日不计为 0</div></div>' +
+        '<div class="tiny" style="margin-top:8px">记满 7 天后显示 UAS7 总分和控制分级。</div>';
+    }
+
     var html = renderUctCard() + renderScaleCard('dlqi') + renderScaleCard('aect') + '<div class="card">' +
-      '<div class="card-h"><div class="card-t"><span class="dot"></span>UAS7 周评分</div>' +
-      '<span class="sev s' + sevLevel(uas7 / 7) + '"><i></i>' + grade + '</span></div>' +
-      '<div style="display:flex;align-items:baseline;gap:8px">' +
-      '<div style="font-size:34px;font-weight:700;letter-spacing:-.03em">' + uas7 + '</div>' +
-      '<div class="muted" style="font-size:12.5px">/ 42 分（近 7 天每日评分之和）</div></div>' +
-      '<div class="tiny" style="margin-top:8px">0 分：无风团无瘙痒 · ≤15：轻度 · 16-27：中度 · ≥28：重度</div>' +
-      '</div>';
+      uas7Head + '</div>';
 
     html += '<div class="stat-grid">' +
       '<div class="stat"><b>' + attackDays + '<i>天</i></b><span>近30天发作</span></div>' +
@@ -1056,7 +1132,8 @@
     var range = state.reportRange || 'week';
     var pDates = periodDates(range);
     var cur = periodStats(pDates);
-    var prev = periodStats(prevPeriodDates(range));
+    var prevDates = prevPeriodDates(range).slice(0, pDates.length);
+    var prev = periodStats(prevDates);
     var diff = cur.attackDays - prev.attackDays;
     var isMonth = range === 'month';
 
@@ -1075,7 +1152,7 @@
       '<i>次</i></b><span>服药</span></div>' +
       '<div class="stat" style="box-shadow:none;background:#F7F9FA"><b style="color:' +
       (diff > 0 ? '#D25550' : diff < 0 ? '#3E9B6C' : 'inherit') + '">' + (diff > 0 ? '+' : '') + diff +
-      '<i>天</i></b><span>较上期发作</span></div>' +
+      '<i>天</i></b><span>与上期同期发作</span></div>' +
       '</div>' +
       '<div style="margin-top:14px">' + periodChart(pDates) + '</div>' +
       '<div class="tiny" style="margin-top:6px">' +
@@ -1193,7 +1270,7 @@
     '过去 4 周内，荨麻疹的症状（风团、瘙痒、肿胀）在多大程度上困扰您？',
     '过去 4 周内，荨麻疹对您日常生活质量的影响有多大？',
     '过去 4 周内，您觉得荨麻疹在多大程度上没有得到控制？',
-    '过去 4 周内，您有多少次需要加用药物（加量或加用其他药）才能控制荨麻疹？'
+    '过去 4 周内，您有多少次因荨麻疹而需要加用药物（加量或加用其他药物）？'
   ];
   var UCT_OPTS = ['完全没有', '有一点', '有一些', '比较多', '非常多'];
 
@@ -1207,6 +1284,11 @@
   function latestUct() {
     var l = uctList();
     return l.length ? l[l.length - 1] : null;
+  }
+
+  function latestUctIn(dates) {
+    var list = uctList().filter(function (u) { return dates.indexOf(u.date) >= 0; });
+    return list.length ? list[list.length - 1] : null;
   }
 
   function uctScore(u) {
@@ -1517,8 +1599,14 @@
 
   function visitStats(dates) {
     var st = periodStats(dates);
-    st.uas7 = lastNDays(7).reduce(function (s, d) { return s + dayUAS(d); }, 0);
+    st.uas7Info = uas7Summary(lastNDays(7));
+    st.uas7 = st.uas7Info.sum;
     return st;
+  }
+
+  function uas7Display(info) {
+    if (info.complete) return info.sum + '/42';
+    return '不完整 ' + info.recordedDays + '/' + info.totalDays + '（缺日不计为 0）';
   }
 
   function countTagsIn(field, dates) {
@@ -1581,7 +1669,7 @@
     state.visitRange = range;
     var dates = visitDates(range);
     var st = visitStats(dates);
-    var uct = latestUct();
+    var uct = latestUctIn(dates);
     var dlqi = latestScale('dlqi', dates);
     var aect = latestScale('aect', dates);
     var aes = aeList(dates);
@@ -1611,7 +1699,7 @@
     html += '<div class="stat-grid">' +
       '<div class="stat"><b>' + st.attackDays + '<i>/' + st.days + '天</i></b><span>发作天数</span></div>' +
       '<div class="stat"><b>' + (st.sum ? st.avg.toFixed(1) : '—') + '</b><span>日均 UAS /6</span></div>' +
-      '<div class="stat"><b>' + st.uas7 + '<i>/42</i></b><span>UAS7（近 7 天）</span></div>' +
+      '<div class="stat"><b>' + uas7Display(st.uas7Info) + '</b><span>UAS7（近 7 天）</span></div>' +
       '<div class="stat"><b>' + (st.worst || '—') + '</b><span>最重一天 /6</span></div>' +
       '</div>';
 
@@ -1702,7 +1790,7 @@
 
   function visitLines(dates) {
     var st = visitStats(dates);
-    var uct = latestUct();
+    var uct = latestUctIn(dates);
     var dlqi = latestScale('dlqi', dates);
     var aect = latestScale('aect', dates);
     var aes = aeList(dates);
@@ -1716,7 +1804,7 @@
     lines.push('');
     lines.push('发作天数：' + st.attackDays + ' 天');
     lines.push('UAS 累计：' + st.sum + ' 分，日均 ' + st.avg.toFixed(1) + ' 分（0-6）');
-    lines.push('UAS7（近 7 天）：' + st.uas7 + '/42');
+    lines.push('UAS7（近 7 天）：' + uas7Display(st.uas7Info));
     lines.push('最重一天：' + (st.worstDate ? fmtDateCN(st.worstDate) + ' ' + st.worst + '/6' : '无'));
     lines.push('服药次数：' + st.meds + ' 次');
     lines.push('生物制剂注射：' + st.bios + ' 次');
@@ -1757,6 +1845,15 @@
       lines.push('（本区间暂无记录）');
     }
     lines.push('');
+    lines.push('计分说明：当日多次记录取最高分；UAS7 缺日不计为 0，未满 7 天标记为不完整。');
+    var hasAirwayRisk = aes.some(aeHasAirwayRisk) || data.attacks.some(function (a) {
+      return dates.indexOf(a.date) >= 0 && (a.symptoms || []).indexOf('胸闷气短') >= 0;
+    });
+    if (hasAirwayRisk) {
+      lines.push('');
+      lines.push('【急诊提示】');
+      lines.push(emergencyNotice());
+    }
     lines.push('说明：本摘要由本人记录整理，仅用于就诊沟通，不作为诊断依据。');
     return lines;
   }
@@ -1787,8 +1884,27 @@
     format = format === 'pdf' ? 'pdf' : 'png';
     var range = state.visitRange || (data.settings.lastVisit ? 'since' : '4w');
     var dates = visitDates(range);
+    if (format === 'pdf') {
+      if (!hasAndroid) { toast('浏览器预览不生成 PDF，请在手机上导出'); return; }
+      var body = visitLines(dates).join('\n');
+      var title = '荨情记 · 就诊摘要';
+      var pdfName = '荨情记_就诊摘要_' + today() + '.pdf';
+      if (window.I18N) {
+        pdfName = I18N.fileName(pdfName);
+        body = I18N.exportText(body);
+        title = I18N.t(title) || title;
+      }
+      var chart = [];
+      dates.slice(-14).forEach(function (day) {
+        var v = dayUAS(day);
+        chart.push([day.slice(5), v == null ? -1 : v]);
+      });
+      var res = A('exportTextPdf', pdfName, title, body, JSON.stringify(chart));
+      toast(res ? '已导出到 ' + res : '导出失败');
+      return;
+    }
     var st = visitStats(dates);
-    var uct = latestUct();
+    var uct = latestUctIn(dates);
     var dlqi = latestScale('dlqi', dates);
     var aect = latestScale('aect', dates);
     var aes = aeList(dates);
@@ -1937,14 +2053,10 @@
       g.fillRect(PAD, fy - 24, W - PAD * 2, 1);
       txt(T('本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。'), PAD, fy, 14, '#93A2B0');
       var b64 = cv.toDataURL('image/png').split(',')[1];
-      var name = '荨情记_就诊摘要_' + today() + '.' + format;
+      var name = '荨情记_就诊摘要_' + today() + '.png';
       if (window.I18N) name = I18N.fileName(name);
-      var res = A(format === 'pdf' ? 'exportPdf' : 'exportImage', name, b64);
-      if (format === 'pdf' && !hasAndroid) {
-        toast('浏览器预览已保存 PDF 参数，未生成 PDF 文件');
-      } else {
-        toast(res ? '已导出到 ' + res : '导出失败');
-      }
+      var res = A('exportImage', name, b64);
+      toast(res ? '已导出到 ' + res : '导出失败');
     }
 
     if (!photos.length) { finish(); return; }
@@ -1969,7 +2081,8 @@
     var range = state.reportRange || 'week';
     var dates = periodDates(range);
     var cur = periodStats(dates);
-    var prev = periodStats(prevPeriodDates(range));
+    var prevDates = prevPeriodDates(range).slice(0, dates.length);
+    var prev = periodStats(prevDates);
     var isMonth = range === 'month';
     var lines = [];
     lines.push('荨情记 · ' + (isMonth ? '月度报告' : '本周报告'));
@@ -1984,8 +2097,8 @@
     lines.push('生物制剂注射：' + cur.bios + ' 次');
     lines.push('伴胃痛/烧心：' + cur.stomachDays + ' 天');
     var d = cur.attackDays - prev.attackDays;
-    lines.push('与上期对比：发作天数 ' + (d > 0 ? '+' : '') + d + ' 天');
-    var uct = latestUct();
+    lines.push('与上期同期对比：发作天数 ' + (d > 0 ? '+' : '') + d + ' 天');
+    var uct = latestUctIn(dates);
     if (uct) {
       var uctVal = uctScore(uct);
       lines.push('UCT 控制评估：' + uctVal + '/16（' + uctGrade(uctVal) + '，' + uct.date + '）');
@@ -2252,14 +2365,15 @@
   }
 
   function aeEmergencyHtml() {
-    return '<div class="danger-note" role="alert"><b>气道警示</b><br>可能气道受累，请立即急诊或拨打120。不要仅等待或自行观察。</div>';
+    return '<div class="danger-note" role="alert"><b>气道警示</b><br>可能气道受累。' +
+      esc(emergencyNotice()) + '</div>';
   }
 
   function renderAeCard() {
     var list = aeList();
     var html = '<div class="card ae-entry"><div class="card-h"><div class="card-t"><span class="dot"></span>血管性水肿</div>' +
       '<button class="btn sm danger" data-act="aeNew">记录水肿</button></div>' +
-      '<div class="tiny" style="line-height:1.6;margin-bottom:8px">单独记录眼睑、口唇、舌、喉头等深部肿胀；舌或喉头肿胀需立即急诊。</div>';
+      '<div class="tiny" style="line-height:1.6;margin-bottom:8px">单独记录眼睑、口唇、舌、喉头等深部肿胀。' + esc(emergencyNotice()) + '</div>';
     if (!list.length) {
       html += '<div class="empty" style="padding:12px 0 6px">暂无血管性水肿记录</div>';
     } else {
@@ -2271,7 +2385,7 @@
           esc(rec.severity || '未填写') + '</span></div>' +
           '<div class="item-sub">' + rec.date + ' ' + (rec.time || '') +
           (rec.durationHours !== '' && rec.durationHours != null ? ' · 持续 ' + rec.durationHours + ' 小时' : '') + '</div>' +
-          (aeHasAirwayRisk(rec) ? '<div class="danger-text">可能气道受累，请立即急诊或拨打120</div>' : '') +
+          (aeHasAirwayRisk(rec) ? '<div class="danger-text">' + esc(emergencyNotice()) + '</div>' : '') +
           '</div><span class="item-meta">编辑</span></div>';
       });
     }
@@ -2429,7 +2543,7 @@
 
     html += '<div class="field"><label>伴随症状</label><div class="chip-row">' +
       chips('symptoms', SYMPTOMS, a.symptoms) + '</div>' +
-      ((a.symptoms || []).length ? '<div class="tiny" style="color:#D25550;margin-top:8px">若出现胸闷、呼吸困难、喉头水肿，请立即就医。</div>' : '') +
+      ((a.symptoms || []).length ? '<div class="tiny" style="color:#D25550;margin-top:8px">' + esc(emergencyNotice()) + '</div>' : '') +
       '</div>';
 
     html += '<div class="field"><label>可选关联因素</label>' +
@@ -2834,6 +2948,99 @@
     }
   }
 
+  /* ================= 关于与版本更新 ================= */
+  var UPDATE_API = 'https://api.github.com/repos/yindowsxp/urticaria-diary/releases/latest';
+  var REPO_URL = 'https://github.com/yindowsxp/urticaria-diary';
+  var RELEASES_URL = REPO_URL + '/releases/latest';
+  var ISSUES_URL = REPO_URL + '/issues/new/choose';
+  var DOCS_URL = 'https://yindowsxp.github.io/urticaria-diary/';
+
+  function parseVersion(v) {
+    if (v == null) return [0, 0, 0];
+    var m = String(v).match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?/);
+    if (!m) return [0, 0, 0];
+    return [Number(m[1]) || 0, Number(m[2]) || 0, Number(m[3]) || 0];
+  }
+  function compareVersions(a, b) {
+    var x = parseVersion(a), y = parseVersion(b);
+    for (var i = 0; i < 3; i++) {
+      if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+    }
+    return 0;
+  }
+  function shouldPromptUpdate(latestTag, current, dismissedTag) {
+    if (!latestTag) return false;
+    if (dismissedTag && String(latestTag) === String(dismissedTag)) return false;
+    return compareVersions(latestTag, current) > 0;
+  }
+  function appVersionName() {
+    try { var v = A('appVersion'); if (v) return String(v); } catch (e) {}
+    return '1.12.0';
+  }
+  function dismissedUpdateTag() {
+    try { return localStorage.getItem('urti_update_dismissed') || ''; } catch (e) { return ''; }
+  }
+  function markUpdateDismissed(tag) {
+    try { localStorage.setItem('urti_update_dismissed', tag || ''); } catch (e) {}
+  }
+  function openExternal(url) {
+    try { A('openUrl', url); } catch (e) {
+      if (typeof window !== 'undefined' && window.open) window.open(url, '_blank');
+    }
+  }
+  function plainReleaseNotes(body) {
+    if (!body) return '';
+    return String(body).replace(/<[^>]+>/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*+]\s+/gm, '· ')
+      .replace(/\r\n/g, '\n').trim();
+  }
+  function showUpdateSheet(info) {
+    var notes = plainReleaseNotes(info.body);
+    var html = sheetHeader('发现新版本 ' + (info.tag || '')) +
+      '<div class="tiny" style="margin:6px 0 12px;color:#52706C">更新日志</div>' +
+      '<div style="max-height:46vh;overflow:auto;font-size:13.5px;line-height:1.65;white-space:pre-wrap;background:#F7F9FA;border-radius:10px;padding:12px;color:#2A3F3C">' +
+      esc(notes || '（无更新说明）') + '</div>' +
+      '<div class="form-actions" style="margin-top:16px">' +
+      '<button class="btn ghost" id="update-later">下次再说</button>' +
+      '<button class="btn" id="update-now">立即更新</button></div>';
+    openSheet(html);
+    state.sheetKind = 'update';
+    var later = el('update-later'), now = el('update-now');
+    if (later) later.onclick = function () { markUpdateDismissed(info.tag); closeSheet(); };
+    if (now) now.onclick = function () { markUpdateDismissed(info.tag); openExternal(info.apkUrl || info.htmlUrl || RELEASES_URL); closeSheet(); };
+  }
+  function checkForUpdates(manual) {
+    if (typeof fetch !== 'function') { if (manual) toast('当前环境不支持检查更新'); return; }
+    fetch(UPDATE_API, { headers: { 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (rel) {
+        if (!rel || rel.prerelease) { if (manual) toast(rel && rel.prerelease ? '暂无稳定更新' : '已是最新版本'); return; }
+        var tag = rel.tag_name || '';
+        if (shouldPromptUpdate(tag, appVersionName(), dismissedUpdateTag())) {
+          var apkUrl = '';
+          try { var assets = rel.assets || []; for (var i = 0; i < assets.length; i++) { if (/\.apk$/i.test(assets[i].name || '')) { apkUrl = assets[i].browser_download_url || ''; break; } } } catch (e) {}
+          showUpdateSheet({ tag: tag, body: rel.body || '', apkUrl: apkUrl, htmlUrl: rel.html_url || RELEASES_URL });
+        } else if (manual) { toast('已是最新版本'); }
+      })
+      .catch(function () { if (manual) toast('检查更新失败，请稍后再试'); });
+  }
+  function openAbout() {
+    var v = appVersionName();
+    var html = sheetHeader('关于') +
+      '<div style="text-align:center;padding:18px 0 8px"><div style="font-size:20px;font-weight:600;color:#183B38">荨情记</div>' +
+      '<div class="tiny" style="color:#7A8E8B;margin-top:6px">版本 v' + esc(v) + '</div></div>' +
+      '<div class="tiny" style="line-height:1.7;margin:6px 0 14px;color:#52706C">由独立开发者维护，开源免费，专为慢性荨麻疹病友记录与复诊设计。所有记录仅保存在本机。</div>' +
+      '<div class="set-row" data-act="checkUpdate"><span>' + icon('download') + '</span><span class="grow">检查更新</span><span class="val">v' + esc(v) + '</span></div>' +
+      '<div class="set-row" data-act="openFeedback"><span>' + icon('list') + '</span><span class="grow">问题反馈与建议</span><span class="val">GitHub</span></div>' +
+      '<div class="set-row" data-act="openDocs"><span>' + icon('gear') + '</span><span class="grow">使用说明与安装帮助</span></div>' +
+      '<div class="set-row" data-act="openRepo"><span>' + icon('gear') + '</span><span class="grow">查看源码仓库</span><span class="val">MIT</span></div>' +
+      '<div class="card tight" style="margin-top:14px;background:#F7F9FA;box-shadow:none"><div class="tiny" style="line-height:1.7">本应用仅用于个人症状记录与就医参考，不构成医疗建议。出现胸闷、呼吸困难、舌或喉头肿胀等情况，请立即急诊或拨打 120。</div></div>';
+    openSheet(html);
+    state.sheetKind = 'about';
+  }
+
   /* ================= 设置 ================= */
   function openSettings() {
     var lockValue = A('appLockEnabled');
@@ -2862,6 +3069,9 @@
 
     html += '<div class="set-row" data-act="exportCsv"><span>' + icon('download') + '</span>' +
       '<span class="grow">导出记录（CSV）</span><span class="val">给医生看</span></div>';
+
+    html += '<div class="set-row" data-act="aboutOpen"><span>' + icon('gear') + '</span>' +
+      '<span class="grow">关于</span><span class="val">v' + esc(appVersionName()) + '</span></div>';
 
     html += '<div class="set-row" data-act="clearAll"><span style="color:#D25550">' + icon('trash') + '</span>' +
       '<span class="grow" style="color:#D25550">清空全部数据</span></div>';
@@ -3216,10 +3426,9 @@
       case 'quoteNext': {
         var cur = state.quoteIndex;
         if (cur === null || cur === undefined) {
-          var doy = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
-          cur = doy % QUOTES.length;
+          cur = randomQuoteIndex(null);
         }
-        state.quoteIndex = (cur + 1) % QUOTES.length;
+        state.quoteIndex = randomQuoteIndex(cur);
         renderHome();
         break;
       }
@@ -3521,6 +3730,21 @@
       case 'importJson':
         importSheet();
         break;
+      case 'aboutOpen':
+        openAbout();
+        break;
+      case 'checkUpdate':
+        checkForUpdates(true);
+        break;
+      case 'openFeedback':
+        openExternal(ISSUES_URL);
+        break;
+      case 'openDocs':
+        openExternal(DOCS_URL);
+        break;
+      case 'openRepo':
+        openExternal(REPO_URL);
+        break;
       case 'appLockToggle':
         state.appLockTarget = !data.settings.appLockEnabled;
         A(state.appLockTarget ? 'enableAppLock' : 'disableAppLock');
@@ -3568,6 +3792,7 @@
         break;
       case 'clearAll':
         confirmSheet('清空全部数据？', '所有发作、用药、提醒记录都会被删除，且无法恢复。建议先导出备份。', function () {
+          try { A('clearAllData'); } catch (e) {}
           data = JSON.parse(JSON.stringify(DEFAULT_DATA));
           save();
           syncReminders();
@@ -3695,6 +3920,36 @@
     setTimeout(function () { location.reload(); }, 900);
   };
 
+  /* 自动化测试入口：仅暴露纯数据逻辑，不访问 DOM */
+  if (typeof window !== 'undefined') {
+    window.__urtiTest = {
+      setData: function (d) {
+        data = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_DATA)), d || {});
+        normalizeData();
+      },
+      getData: function () { return data; },
+      defaultData: function () { return JSON.parse(JSON.stringify(DEFAULT_DATA)); },
+      uas7SummaryFromAttacks: uas7SummaryFromAttacks,
+      dayUasFromAttacks: dayUasFromAttacks,
+      uas7Grade: uas7Grade,
+      uas7Display: uas7Display,
+      uctScore: uctScore,
+      uctGrade: uctGrade,
+      uctQuestion4: function () { return UCT_ITEMS[3]; },
+      latestUctIn: latestUctIn,
+      periodDates: periodDates,
+      prevPeriodDates: prevPeriodDates,
+      periodStats: periodStats,
+      visitDates: visitDates,
+      visitStats: visitStats,
+      visitLines: visitLines,
+      parseVersion: parseVersion,
+      compareVersions: compareVersions,
+      shouldPromptUpdate: shouldPromptUpdate,
+      emergencyNotice: emergencyNotice
+    };
+  }
+
   /* ================= 启动 ================= */
   function boot() {
     state.notif = A('notifPermission') || 'granted';
@@ -3705,7 +3960,10 @@
       document.title = '荨情记（预览）';
     }
     setTimeout(maybePromptUct, 800);
+    setTimeout(function () { checkForUpdates(false); }, 1500);
   }
 
-  boot();
+  if (typeof document !== 'undefined' && !(typeof window !== 'undefined' && window.__urtiNoBoot)) {
+    boot();
+  }
 })();

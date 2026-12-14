@@ -107,7 +107,7 @@ public class Bridge {
     @JavascriptInterface
     public String deviceInfo() {
         return "Android " + Build.VERSION.RELEASE + " · " + Build.MANUFACTURER
-                + " " + Build.MODEL + " · v1.12.0";
+                + " " + Build.MODEL + " · v" + appVersion();
     }
 
     @JavascriptInterface
@@ -141,6 +141,11 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public void clearAllData() {
+        act.clearAllData();
+    }
+
+    @JavascriptInterface
     public String exportFile(String name, String mime, String content) {
         try {
             return ExportUtil.save(act, name, mime, content);
@@ -159,9 +164,9 @@ public class Bridge {
     }
 
     @JavascriptInterface
-    public String exportPdf(String name, String base64) {
+    public String exportTextPdf(String name, String title, String body, String chartJson) {
         try {
-            return ExportUtil.savePdfFromPng(act, name, base64);
+            return ExportUtil.saveTextPdf(act, name, title, body, chartJson);
         } catch (Exception e) {
             return "";
         }
@@ -220,6 +225,16 @@ public class Bridge {
     @JavascriptInterface
     public void disableAppLock() {
         act.disableAppLock();
+    }
+
+    @JavascriptInterface
+    public String appVersion() {
+        return act.appVersionName();
+    }
+
+    @JavascriptInterface
+    public void openUrl(String url) {
+        act.openUrl(url);
     }
 
     @JavascriptInterface

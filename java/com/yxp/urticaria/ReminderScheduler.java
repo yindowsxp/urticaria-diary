@@ -45,9 +45,19 @@ public class ReminderScheduler {
     }
 
     static void apply(Context c, String json) {
+        apply(c, json, false);
+    }
+
+    /**
+     * @param catchUp 是否为开机 / 应用更新后的重注册；为 true 时补报已错过的提醒。
+     */
+    static void apply(Context c, String json, boolean catchUp) {
         cancelAll(c);
         sp(c).edit().putString("reminders", json).commit();
         scheduleAll(c, json);
+        if (catchUp) {
+            catchUpMissed(c, json);
+        }
     }
 
     static void cancelAll(Context c) {
@@ -123,6 +133,124 @@ public class ReminderScheduler {
             }
         }
         sp(c).edit().putString("codes", codes.toString()).commit();
+    }
+
+    /**
+     * 开机 / 应用更新后补报：已过注射日的生物制剂提醒，以及当天已到点但未记录的每日用药。
+     * 通过 SharedPreferences 去重，保证同一提醒同一天只补报一次。
+     */
+    private static void catchUpMissed(Context c, String json) {
+        JSONArray arr;
+        try {
+            arr = new JSONArray(json == null ? "[]" : json);
+        } catch (Exception e) {
+            return;
+        }
+        Calendar now = Calendar.getInstance();
+        int nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        String today = todayDate();
+        String notifiedBio = sp(c).getString("bio_missed_notified", "");
+
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject r = arr.optJSONObject(i);
+            if (r == null || !r.optBoolean("enabled", true) || !"bio".equals(r.optString("type", ""))) {
+                continue;
+            }
+            String date = r.optString("date", "");
+            if (!ReminderPolicy.shouldNotifyMissedInjection(date, today, notifiedBio, nowMinutes, 9 * 60)) {
+                continue;
+            }
+            boolean pastDay = date.compareTo(today) < 0;
+            String label = r.optString("label", "用药提醒");
+            sp(c).edit().putString("bio_missed_notified", date).commit();
+            notifyMissedInjection(c, label, date, pastDay, code("bio|missed|" + date));
+        }
+
+        String catchDay = sp(c).getString("med_catchup_day", "");
+        Set<String> done = new HashSet<>();
+        if (ReminderPolicy.shouldResetCatchUpDay(catchDay, today)) {
+            sp(c).edit().putString("med_catchup_day", today)
+                    .putString("med_catchup_keys", "").commit();
+        } else {
+            String stored = sp(c).getString("med_catchup_keys", "");
+            if (stored.length() > 0) {
+                for (String key : stored.split("\n")) {
+                    if (key.length() > 0) {
+                        done.add(key);
+                    }
+                }
+            }
+        }
+
+        List<String> labels = new ArrayList<>();
+        int iso = todayIso();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject r = arr.optJSONObject(i);
+            if (r == null || !r.optBoolean("enabled", true)
+                    || !"med".equals(r.optString("type", ""))
+                    || !dayAllowed(r.optJSONArray("days"), iso)) {
+                continue;
+            }
+            JSONArray times = r.optJSONArray("times");
+            if (times == null) {
+                continue;
+            }
+            String rid = r.optString("id", "");
+            for (int t = 0; t < times.length(); t++) {
+                String hhmm = normalizeTime(times.optString(t, ""));
+                int minutes = minutesOf(hhmm);
+                if (minutes < 0 || !ReminderPolicy.isPastOrNow(nowMinutes, minutes)) {
+                    continue;
+                }
+                String key = ReminderPolicy.medCatchUpKey(rid, hhmm);
+                if (!ReminderPolicy.shouldCatchUpDose(isDoseLogged(c, rid, minutes), done.contains(key))) {
+                    continue;
+                }
+                done.add(key);
+                labels.add(r.optString("label", isEnglish(c) ? "Medication" : "用药提醒"));
+            }
+        }
+        if (!labels.isEmpty()) {
+            StringBuilder stored = new StringBuilder();
+            for (String key : done) {
+                if (stored.length() > 0) {
+                    stored.append('\n');
+                }
+                stored.append(key);
+            }
+            sp(c).edit().putString("med_catchup_keys", stored.toString()).commit();
+            notifyMissedDose(c, labels, code("med|catchup"));
+        }
+    }
+
+    private static void notifyMissedInjection(Context c, String label, String date,
+                                              boolean pastDay, int id) {
+        boolean english = isEnglish(c);
+        String title;
+        String text;
+        if (pastDay) {
+            title = english ? "Injection day has passed" : "注射日已过";
+            text = english
+                    ? "Planned injection on " + date + " was not logged (" + label
+                    + "). Log it or update your plan when convenient."
+                    : "计划在 " + date + " 的注射还没有记录（" + label + "），方便时补记或调整计划。";
+        } else {
+            title = english ? "Injection reminder time has passed" : "今天的注射提醒已过点";
+            text = english
+                    ? "Today (" + date + ") is your injection day (" + label
+                    + "). Log it when you have a moment."
+                    : "今天是 " + date + " 注射日（" + label + "），方便时补记一下。";
+        }
+        post(c, title, text, id, false);
+    }
+
+    private static void notifyMissedDose(Context c, List<String> labels, int id) {
+        boolean english = isEnglish(c);
+        String title = english ? "Medication not logged yet" : "还有药没有记录";
+        String text = english
+                ? "Not logged today: " + join(labels, ", ") + ". Log it when you have a moment."
+                : "今天还未记录：" + join(labels, "、") + "。方便时补记一下。";
+        post(c, title, text, id, false);
     }
 
     static void rescheduleDailyAfterFire(Context c, String hhmm) {
@@ -271,11 +399,15 @@ public class ReminderScheduler {
         JSONObject record = findRecord(c);
         boolean recordDue = false;
         boolean followup = false;
-        if (record != null && record.optBoolean("enabled", true) && !isRecordedToday(c)) {
+        boolean followupNextDay = false;
+        if (record != null && record.optBoolean("enabled", true)) {
             String primary = record.optString("time", "21:00");
             int mainMinutes = minutesOf(primary);
             int followMinutes = minutesOf(followupTime(primary));
-            recordDue = target == mainMinutes || target == followMinutes;
+            followupNextDay = mainMinutes >= 0 && followMinutes >= 0 && followMinutes < mainMinutes;
+            String recordDate = followupNextDay ? previousDate() : todayDate();
+            recordDue = !isRecordedOn(c, recordDate)
+                    && (target == mainMinutes || target == followMinutes);
             followup = target == followMinutes && target != mainMinutes;
         }
         List<String> meds = dueMedicationLabels(c, hhmm);
@@ -283,20 +415,23 @@ public class ReminderScheduler {
             return;
         }
 
+        String recordText = english
+                ? (followupNextDay ? "If you have a moment, log yesterday's wheals and itch"
+                        : followup ? "If you have a moment, log today's wheals and itch"
+                        : "Log today's wheals and itch when you have a moment")
+                : (followupNextDay ? "如果方便，补记一下昨天的风团和瘙痒情况"
+                        : followup ? "如果方便，补记一下今天的风团和瘙痒情况"
+                        : "今天的风团和瘙痒情况记一下吧");
+
         String title;
         String text;
         String medText = join(meds, english ? ", " : "、");
         if (recordDue && !meds.isEmpty()) {
             title = english ? "Daily log & medication" : "今日记录与用药";
-            text = (english
-                    ? "Log today's wheals and itch when you have a moment"
-                    : followup ? "如果方便，补记一下今天的风团和瘙痒情况" : "今天的风团和瘙痒情况记一下吧")
-                    + (english ? "; medication: " : "；服药：") + medText;
+            text = recordText + (english ? "; medication: " : "；服药：") + medText;
         } else if (recordDue) {
             title = english ? "Log today's wheals and itch" : "记一下今天的情况";
-            text = english
-                    ? "Log today's wheals and itch when you have a moment"
-                    : followup ? "如果方便，补记一下今天的风团和瘙痒情况" : "今天的风团和瘙痒情况记一下吧";
+            text = recordText;
         } else {
             title = english ? "Time for your medication" : "该吃药了";
             text = medText;
@@ -408,19 +543,28 @@ public class ReminderScheduler {
         }
     }
 
-    private static boolean isRecordedToday(Context c) {
-        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Calendar.getInstance().getTime());
+    private static boolean isRecordedOn(Context c, String date) {
         JSONArray attacks = appData(c).optJSONArray("attacks");
         if (attacks == null) {
             return false;
         }
         for (int i = 0; i < attacks.length(); i++) {
             JSONObject a = attacks.optJSONObject(i);
-            if (a != null && today.equals(a.optString("date", ""))) {
+            if (a != null && date.equals(a.optString("date", ""))) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static String todayDate() {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Calendar.getInstance().getTime());
+    }
+
+    private static String previousDate() {
+        Calendar cal = Calendar.getInstance();
+        cal.add(Calendar.DAY_OF_YEAR, -1);
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(cal.getTime());
     }
 
     private static boolean isDoseLogged(Context c, String rid, int target) {
@@ -526,11 +670,7 @@ public class ReminderScheduler {
     }
 
     private static String followupTime(String hhmm) {
-        int minutes = minutesOf(hhmm);
-        if (minutes < 0 || minutes >= 1439) {
-            return "";
-        }
-        return formatMinutes(Math.min(1439, minutes + 60));
+        return ReminderPolicy.followupTime(hhmm);
     }
 
     private static boolean dayAllowed(JSONArray days, int iso) {
