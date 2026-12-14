@@ -445,7 +445,224 @@
     '本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。':
       'This summary was compiled from my own logs for discussion at a visit. It is not a diagnosis.',
     '导出图片（发给医生）': 'Export image (send to doctor)',
-    '导出文字报告': 'Export text report'
+    '导出文字报告': 'Export text report',
+
+    /* 每日记录提醒与首页打卡 */
+    '每日记录提醒': 'Daily log reminder',
+    '当天已记录不再提醒；未记录会稍晚补提醒一次（不跨天）。':
+      'No reminder once today is logged. If not, one gentle follow-up later the same day.',
+    '与同一时间的服药提醒合并为一条通知，点开即可评分。':
+      'Combined with medication reminders at the same time. Tap the notification to score today.',
+    '本周 UAS7': 'This week’s UAS7',
+    '每天记一次，周评分更完整': 'One entry a day makes the weekly score more complete',
+    '今日无症状': 'No symptoms today',
+    '没有风团和瘙痒，也可以一键打卡': 'No wheals or itch? Log it with one tap',
+    '今日无症状已打卡': 'Logged: no symptoms today',
+    '今日无症状已记录': 'Logged: no symptoms today',
+    '今天已有记录': 'Today is already logged',
+    '已开启记录提醒': 'Daily log reminder on',
+    '已关闭记录提醒': 'Daily log reminder off',
+    '记录提醒时间已保存': 'Reminder time saved',
+
+    /* 提醒可靠性、应用锁与完整备份 */
+    '提醒可靠性': 'Reminder reliability',
+    '未知厂商': 'Unknown manufacturer',
+    '正常': 'OK',
+    '需检查': 'Check',
+    '通知': 'Notifications',
+    '精确闹钟': 'Exact alarms',
+    '电池优化': 'Battery optimization',
+    '已解除限制': 'Unrestricted',
+    '仍有限制': 'Restricted',
+    '已注册提醒': 'Scheduled reminders',
+    '自启动状态无法由应用直接检测，请在厂商系统设置中手动确认允许自启动与后台运行。':
+      'Autostart cannot be detected by the app. Please manually allow autostart and background running in the manufacturer settings.',
+    '自启动设置': 'Autostart settings',
+    '电池设置': 'Battery settings',
+    '精确闹钟设置': 'Exact alarm settings',
+    '发送测试通知': 'Send test notification',
+    '自检将在 10 秒后发测试通知，请留意系统通知栏。':
+      'The self-test sends a notification after 10 seconds. Please check the notification shade.',
+    '10 秒后发测试通知': 'A test notification will be sent in 10 seconds',
+    '浏览器预览无系统自启动设置': 'No system autostart settings in browser preview',
+    '浏览器预览无系统电池设置': 'No system battery settings in browser preview',
+    '浏览器预览无精确闹钟设置': 'No exact alarm settings in browser preview',
+    '浏览器预览不发送系统通知': 'Browser preview does not send system notifications',
+    '应用锁': 'App lock',
+    '使用设备生物识别或锁屏凭据保护本机记录。':
+      'Protect local records with device biometrics or screen-lock credentials.',
+    '应用锁已开启': 'App lock enabled',
+    '应用锁已关闭': 'App lock disabled',
+    '应用锁设置失败': 'Could not change app lock',
+    '完整备份与迁移': 'Full backup & transfer',
+    '含照片': 'Includes photos',
+    '以下为纯 JSON 文本备份，不含照片；完整备份与迁移才可包含照片。':
+      'The options below use plain JSON text and do not include photos. Use Full backup & transfer to include photos.',
+    '将记录与照片保存到你选择的系统目录，可用于换机迁移。数据不会上传网络。':
+      'Save records and photos to a system directory you choose for device transfer. Nothing is uploaded.',
+    '浏览器预览仅模拟设置，不执行真实加密、备份或恢复。':
+      'Browser preview only simulates settings; it does not perform real encryption, backup or restore.',
+    '备份目录': 'Backup directory',
+    '未选择备份目录': 'No backup directory selected',
+    '上次备份': 'Last backup',
+    '尚未备份': 'Not backed up yet',
+    '选择备份目录': 'Choose backup directory',
+    '立即备份': 'Back up now',
+    '从完整备份恢复': 'Restore full backup',
+    '每日自动备份': 'Daily automatic backup',
+    '自动备份时间': 'Automatic backup time',
+    '加密备份': 'Encrypted backup',
+    '开启时需设置至少 6 位密码；恢复加密备份时需要同一密码。密码只交给系统备份模块，不写入记录数据。':
+      'Set a password of at least 6 characters when enabling. The same password is needed to restore. It goes only to the system backup module and is not stored in record data.',
+    '恢复会替换当前记录，并合并备份中的照片；备份未包含的现有照片不会删除。建议先备份当前数据。':
+      'Restoring replaces current records and merges photos from the backup. Existing photos not included in the backup are kept. Back up current data first.',
+    '请先选择备份目录': 'Please choose a backup directory first',
+    '开启加密备份': 'Enable encrypted backup',
+    '请妥善记住密码，遗忘后可能无法恢复加密备份。':
+      'Keep the password safe. An encrypted backup may be impossible to restore without it.',
+    '备份密码': 'Backup password',
+    '备份密码（加密备份必填）': 'Backup password (required for encrypted backups)',
+    '未加密的备份可留空。选择文件后，恢复会替换当前记录并合并照片，不会删除其他现有照片。':
+      'Leave blank for an unencrypted backup. After you choose a file, restoring replaces current records and merges photos without deleting other existing photos.',
+    '确认密码': 'Confirm password',
+    '确认开启': 'Confirm & enable',
+    '密码至少 6 位': 'Password must be at least 6 characters',
+    '两次输入的密码不一致': 'Passwords do not match',
+    '浏览器仅模拟开关，未执行真实加密': 'Browser only simulated the switch; no real encryption was performed',
+    '加密备份已开启': 'Encrypted backup enabled',
+    '加密备份已关闭': 'Encrypted backup disabled',
+    '恢复加密备份': 'Restore encrypted backup',
+    '选择备份文件并恢复': 'Choose backup file & restore',
+    '请输入备份密码': 'Enter the backup password',
+    '正在备份，请稍候': 'Backing up, please wait',
+    '每日自动备份已开启': 'Daily automatic backup enabled',
+    '每日自动备份已关闭': 'Daily automatic backup disabled',
+    '自动备份时间已保存': 'Automatic backup time saved',
+    '备份目录已选择': 'Backup directory selected',
+    '备份完成': 'Backup complete',
+    '备份失败': 'Backup failed',
+    '恢复成功，即将重新载入': 'Restore complete; reloading now',
+    '浏览器预览不生成真实备份文件': 'Browser preview does not create real backup files',
+    '浏览器预览不执行真实恢复': 'Browser preview does not perform real restores',
+    '导出 PDF（含趋势图）': 'Export PDF (with trend chart)',
+    '浏览器预览已保存 PDF 参数，未生成 PDF 文件':
+      'Browser preview saved the PDF parameters but did not create a PDF file',
+    '把上次就诊以来的评分趋势、发作天数、用药、注射、UCT、DLQI、AECT、血管性水肿和照片整理成一页，可导出 PDF 或图片发给医生。':
+      'Puts trends, attack days, medication, injections, UCT, DLQI, AECT, angioedema and photos since your last visit on one page, exportable as PDF or image.',
+
+    /* 可选关联因素与关联统计 */
+    '可选关联因素': 'Optional related factors',
+    '天气': 'Weather',
+    '天气：未填写': 'Weather: not provided',
+    '睡眠质量：未填写': 'Sleep quality: not provided',
+    '睡眠小时（选填）': 'Sleep hours (optional)',
+    '经期状态：未填写': 'Menstrual status: not provided',
+    '天气、睡眠与经期信息均为选填，用于个人记录内关联观察。':
+      'Weather, sleep and menstrual details are optional and used only for patterns within your own logs.',
+    '晴': 'Sunny', '阴': 'Cloudy', '雨': 'Rainy', '潮湿': 'Humid',
+    '干冷': 'Cold & dry', '炎热': 'Hot',
+    '好': 'Good', '一般': 'Fair', '差': 'Poor',
+    '不适用': 'Not applicable', '经期': 'Menstruation', '经期前': 'Premenstrual', '排卵期': 'Ovulation',
+    '睡眠': 'Sleep', '睡眠质量': 'Sleep quality', '经期状态': 'Menstrual status',
+    '诱因与发作关联': 'Triggers & attack associations',
+    '暂无可分析的已记录因素': 'No logged factors available for analysis',
+    '因素': 'Factor', '有记录与对比': 'Logged days & comparison',
+    '无对比记录': 'No comparison records',
+    '少于 6 小时': 'Under 6 hours', '6-8 小时': '6-8 hours', '多于 8 小时': 'Over 8 hours',
+    '仅为个人记录内共现，不代表因果；记录越少越不稳定。仅统计有记录日期，未填写因素不作为未出现，无记录日期不当作无症状。':
+      'These are only co-occurrences in your own logs, not causes; fewer records are less stable. Only logged dates are included. Missing factors are not treated as absent, and unlogged dates are not treated as symptom-free.',
+
+    /* 血管性水肿 */
+    '血管性水肿': 'Angioedema',
+    '记录水肿': 'Log swelling',
+    '单独记录眼睑、口唇、舌、喉头等深部肿胀；舌或喉头肿胀需立即急诊。':
+      'Log deeper swelling of eyelids, lips, tongue, throat and other areas separately. Tongue or throat swelling needs emergency care now.',
+    '暂无血管性水肿记录': 'No angioedema records',
+    '编辑血管性水肿记录': 'Edit angioedema record',
+    '记录血管性水肿': 'Log angioedema',
+    '肿胀部位（可多选）': 'Swelling areas (multi-select)',
+    '严重度': 'Severity',
+    '持续小时（选填）': 'Duration in hours (optional)',
+    '处理 / 用药（选填）': 'Treatment / medication (optional)',
+    '如：急诊处理、已用药物': 'e.g. emergency treatment or medication taken',
+    '症状变化、诱因或就医情况': 'Changes, triggers or care received',
+    '眼睑': 'Eyelids', '口唇': 'Lips', '舌': 'Tongue', '喉头': 'Throat',
+    '手足': 'Hands / feet', '生殖器': 'Genitals', '腹部': 'Abdomen', '其他': 'Other',
+    '紧急': 'Emergency',
+    '气道警示': 'Airway warning',
+    '可能气道受累，请立即急诊或拨打120。不要仅等待或自行观察。':
+      'The airway may be involved. Go to an emergency department or call 120 now. Do not just wait or observe.',
+    '可能气道受累，请立即急诊或拨打120':
+      'The airway may be involved. Go to an emergency department or call 120 now',
+    '请选择肿胀部位': 'Please choose at least one swelling area',
+    '请输入有效的持续小时数': 'Please enter a valid duration in hours',
+    '删除这条血管性水肿记录？': 'Delete this angioedema record?',
+    '本区间暂无血管性水肿记录': 'No angioedema records in this period',
+    '部位与严重度': 'Areas & severity',
+    '最近一次血管性水肿': 'Latest angioedema',
+
+    /* DLQI / AECT */
+    '皮肤病生活质量指数（DLQI）': 'Dermatology Life Quality Index (DLQI)',
+    '血管性水肿控制测试（AECT）': 'Angioedema Control Test (AECT)',
+    '10 个问题，回忆近 7 天皮肤症状对生活的影响':
+      'Ten questions about how skin symptoms affected your life over the last 7 days',
+    '请回忆过去 7 天，选择最符合的一项。每题 0-3 分，总分越高表示影响越大。':
+      'Think about the past 7 days and choose the closest answer. Each item scores 0-3; higher totals mean greater impact.',
+    'DLQI 是生活质量自评工具，不构成诊断；不适用项按 0 分计。':
+      'DLQI is a quality-of-life self-assessment, not a diagnosis. Not-applicable items score 0.',
+    '4 个问题，回忆近 4 周血管性水肿的控制情况':
+      'Four questions about angioedema control over the last 4 weeks',
+    '请回忆过去 4 周，选择最符合的一项。每题 0-4 分，总分越高表示控制越好。':
+      'Think about the past 4 weeks and choose the closest answer. Each item scores 0-4; higher totals mean better control.',
+    'AECT 是血管性水肿自评工具，不构成诊断；10 分及以上提示控制良好。':
+      'AECT is an angioedema self-assessment, not a diagnosis. A score of 10 or more suggests good control.',
+    '过去 7 天内，您的皮肤有多痒、酸痛、疼痛或刺痛？':
+      'Over the last 7 days, how itchy, sore, painful or stinging has your skin been?',
+    '过去 7 天内，您因皮肤问题感到有多尴尬或不自在？':
+      'Over the last 7 days, how embarrassed or self-conscious have you been because of your skin?',
+    '过去 7 天内，皮肤问题对购物、做家务或园艺的影响有多大？':
+      'Over the last 7 days, how much has your skin affected shopping, housework or gardening?',
+    '过去 7 天内，皮肤问题对您选择衣服的影响有多大？':
+      'Over the last 7 days, how much has your skin affected the clothes you choose?',
+    '过去 7 天内，皮肤问题对社交或休闲活动的影响有多大？':
+      'Over the last 7 days, how much has your skin affected social or leisure activities?',
+    '过去 7 天内，皮肤问题对运动的影响有多大？':
+      'Over the last 7 days, how much has your skin affected sport?',
+    '过去 7 天内，皮肤问题对工作或学习的影响有多大？':
+      'Over the last 7 days, how much has your skin affected work or study?',
+    '过去 7 天内，皮肤问题对与伴侣、亲密朋友或亲属关系的影响有多大？':
+      'Over the last 7 days, how much has your skin affected relationships with a partner, close friends or relatives?',
+    '过去 7 天内，皮肤问题对性生活的影响有多大？':
+      'Over the last 7 days, how much has your skin affected your sex life?',
+    '过去 7 天内，治疗或护理皮肤带来的困扰有多大？':
+      'Over the last 7 days, how much trouble has treating or caring for your skin caused?',
+    '过去 4 周内，您的血管性水肿发作有多频繁？':
+      'Over the last 4 weeks, how often did you have angioedema episodes?',
+    '过去 4 周内，血管性水肿对您生活质量的影响有多大？':
+      'Over the last 4 weeks, how much did angioedema affect your quality of life?',
+    '过去 4 周内，发作的不可预测性让您有多困扰？':
+      'Over the last 4 weeks, how much were you bothered by unpredictable episodes?',
+    '过去 4 周内，您认为治疗对血管性水肿的控制程度如何？':
+      'Over the last 4 weeks, how well did treatment control your angioedema?',
+    '没有': 'None', '比较大': 'Quite a lot',
+    '无法工作学习': 'Unable to work or study', '影响很大': 'A great deal',
+    '每天都有': 'Every day', '每周多次': 'Several times a week',
+    '每周约 1 次': 'About once a week', '少于每周 1 次': 'Less than once a week', '没有发作': 'No episodes',
+    '极大': 'Extreme', '较大': 'Great', '中等': 'Moderate',
+    '非常困扰': 'Extremely bothered', '比较困扰': 'Quite bothered', '有些困扰': 'Somewhat bothered',
+    '很少困扰': 'Rarely bothered', '完全不困扰': 'Not bothered at all',
+    '完全未控制': 'Not controlled at all', '控制较少': 'Little control', '部分控制': 'Partly controlled',
+    '控制较好': 'Well controlled', '完全控制': 'Completely controlled',
+    '无影响': 'No impact', '轻度影响': 'Mild impact', '中度影响': 'Moderate impact',
+    '非常明显': 'Very marked impact', '极大影响': 'Extremely large impact',
+    '还没有评估记录': 'No assessments yet',
+    '请完成全部问题': 'Please answer all questions',
+    '评估已保存': 'Assessment saved',
+    '本区间未评估': 'Not assessed in this period',
+    '未填写': 'Not provided',
+    '请先解锁应用': 'Please unlock the app first',
+    '无法保存应用锁设置': 'Could not save app lock settings',
+    '身份验证已取消': 'Authentication cancelled'
   };
 
   var LABELS = {
@@ -531,7 +748,29 @@
       return 'Assessed ' + (translateOne(m[1]) || m[1]);
     }],
     [/^×(\d+) 次$/, function (m) { return '× ' + m[1]; }],
+    [/^(\d+) 项$/, function (m) { return m[1]; }],
+    [/^([\d.]+) 小时$/, function (m) { return m[1] + ' hours'; }],
+    [/^持续 ([\d.]+) 小时$/, function (m) { return 'Duration ' + m[1] + ' hours'; }],
+    [/^([\d-]+) ([\d:]*) · 持续 ([\d.]+) 小时$/, function (m) {
+      return m[1] + ' ' + m[2] + ' · duration ' + m[3] + ' hours';
+    }],
+    [/^天气：(.+)$/, function (m) { return 'Weather: ' + (MAP[m[1]] || m[1]); }],
+    [/^睡眠：(.+)$/, function (m) { return 'Sleep: ' + (MAP[m[1]] || m[1]); }],
+    [/^睡眠质量：(.+)$/, function (m) { return 'Sleep quality: ' + (MAP[m[1]] || m[1]); }],
+    [/^经期状态：(.+)$/, function (m) { return 'Menstrual status: ' + (MAP[m[1]] || m[1]); }],
+    [/^有记录 (\d+) 天$/, function (m) { return m[1] + ' logged days'; }],
+    [/^平均 UAS ([\d.]+)$/, function (m) { return 'Average UAS ' + m[1]; }],
+    [/^未出现该因素：平均 UAS ([\d.]+)$/, function (m) { return 'Without factor: average UAS ' + m[1]; }],
+    [/^(\d+)\/(30|16) · (.+?)(?: · (\d{4}-\d{2}-\d{2}))?$/, function (m) {
+      return m[1] + '/' + m[2] + ' · ' + (translateOne(m[3]) || m[3]) + (m[4] ? ' · ' + m[4] : '');
+    }],
+    [/^(.+) · (轻度|中度|重度|紧急)$/, function (m) {
+      var areas = list(m[1]);
+      return (areas || m[1]) + ' · ' + (MAP[m[2]] || m[2]);
+    }],
+    [/^已保存 (.+)$/, function (m) { return 'Saved ' + m[1]; }],
     [/^共 (\d+) 张$/, function (m) { return m[1] + ' photos'; }],
+    [/^已记录 (\d+)\/7 天$/, function (m) { return m[1] + '/7 days logged'; }],
     [/^服药 (\d+) 次$/, function (m) { return 'Doses: ' + m[1]; }],
     [/^([\d-]+) 至 ([\d-]+)（(\d+) 天）$/, function (m) {
       return m[1] + ' to ' + m[2] + ' (' + m[3] + ' days)';
@@ -645,17 +884,24 @@
   };
 
   var CSV_HEADERS = {
-    '日期,时间,风团评分,瘙痒评分,UAS总分,胃痛/烧心(0-3),部位,诱因,伴随症状,用药,备注,照片数':
-      'Date,Time,Wheals,Itch,UAS total,Stomach/heartburn (0-3),Areas,Triggers,Symptoms,Medication,Notes,Photos',
+    '日期,时间,风团评分,瘙痒评分,UAS总分,胃痛/烧心(0-3),部位,诱因,伴随症状,用药,天气,睡眠小时,睡眠质量,经期状态,备注,照片数':
+      'Date,Time,Wheals,Itch,UAS total,Stomach/heartburn (0-3),Areas,Triggers,Symptoms,Medication,Weather,Sleep hours,Sleep quality,Menstrual status,Notes,Photos',
     '日期,时间,药物,剂量,效果,备注': 'Date,Time,Medication,Dose,Effect,Notes',
     '注射日期,药物,剂量,部位,下次日期,备注': 'Injection date,Medication,Dose,Site,Next date,Notes',
     '日期,食物种类': 'Date,Foods',
     '评估日期,题目1,题目2,题目3,题目4,总分(0-16),控制情况':
       'Date,Item 1,Item 2,Item 3,Item 4,Total (0-16),Control',
+    '评估日期,题目1,题目2,题目3,题目4,题目5,题目6,题目7,题目8,题目9,题目10,总分(0-30),影响程度':
+      'Date,Item 1,Item 2,Item 3,Item 4,Item 5,Item 6,Item 7,Item 8,Item 9,Item 10,Total (0-30),Impact',
+    '日期,时间,部位,严重度,持续小时,处理/用药,备注':
+      'Date,Time,Areas,Severity,Duration hours,Treatment/medication,Notes',
     '【发作记录】': '[Attacks]',
     '【服药记录】': '[Doses]',
     '【生物制剂注射】': '[Biologic injections]',
     '【UCT 控制评估】': '[UCT control assessment]',
+    '【DLQI 生活质量评估】': '[DLQI quality-of-life assessment]',
+    '【AECT 控制评估】': '[AECT control assessment]',
+    '【血管性水肿记录】': '[Angioedema records]',
     '【饮食记录】': '[Food log]',
     '【每日记录】': '[Daily log]',
     '【用药记录】': '[Medications]'
@@ -691,6 +937,19 @@
       return 'UCT: ' + m[1] + '/16 (' + (MAP[m[2]] || m[2]) + ', ' + m[3] + ')';
     }],
     [/^UCT 控制评估：未评估$/, function () { return 'UCT: not assessed'; }],
+    [/^DLQI 生活质量评估：(\d+)\/30（(.+)，(.+)）$/, function (m) {
+      return 'DLQI: ' + m[1] + '/30 (' + (MAP[m[2]] || m[2]) + ', ' + m[3] + ')';
+    }],
+    [/^DLQI 生活质量评估：未评估$/, function () { return 'DLQI: not assessed'; }],
+    [/^AECT 控制评估：(\d+)\/16（(.+)，(.+)）$/, function (m) {
+      return 'AECT: ' + m[1] + '/16 (' + (MAP[m[2]] || m[2]) + ', ' + m[3] + ')';
+    }],
+    [/^AECT 控制评估：未评估$/, function () { return 'AECT: not assessed'; }],
+    [/^血管性水肿：(\d+) 次$/, function (m) { return 'Angioedema episodes: ' + m[1]; }],
+    [/^最近一次血管性水肿：([\d-]+) ([\d:]*)（(.+)，(.+)）$/, function (m) {
+      var areas = list(m[3]);
+      return 'Latest angioedema: ' + m[1] + ' ' + m[2] + ' (' + (areas || m[3]) + ', ' + (MAP[m[4]] || m[4]) + ')';
+    }],
     [/^【可疑诱因】$/, function () { return '[Possible triggers]'; }],
     [/^【用药情况】$/, function () { return '[Medications]'; }],
     [/^【生物制剂】$/, function () { return '[Biologics]'; }],

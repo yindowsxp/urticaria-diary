@@ -12,6 +12,7 @@ public class BootReceiver extends BroadcastReceiver {
         SharedPreferences sp = ReminderScheduler.sp(context);
         String json = sp.getString("reminders", "[]");
         ReminderScheduler.ensureChannel(context);
-        ReminderScheduler.scheduleAll(context, json);
+        ReminderScheduler.apply(context, json);
+        BackupManager.schedule(context);
     }
 }

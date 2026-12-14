@@ -32,6 +32,59 @@
       a.click();
       return '已下载 ' + name;
     },
+    exportPdf: function (name, base64) {
+      window.__pdf = { name: name, base64: base64 };
+      return 'window.__pdf';
+    },
+    systemCheck: function () {
+      return JSON.stringify({
+        notif: true, exact: true, batteryUnrestricted: false,
+        manufacturer: 'Browser', scheduled: 0
+      });
+    },
+    openAutoStartSettings: function () { toast('浏览器预览无系统自启动设置'); },
+    openBatterySettings: function () { toast('浏览器预览无系统电池设置'); },
+    openExactAlarmSettings: function () { toast('浏览器预览无精确闹钟设置'); },
+    reminderSelfTest: function () { toast('浏览器预览不发送系统通知'); },
+    appLockEnabled: function () {
+      try { return localStorage.getItem('urti_applock') === '1'; } catch (e) { return false; }
+    },
+    enableAppLock: function () {
+      try { localStorage.setItem('urti_applock', '1'); } catch (e) {}
+      setTimeout(function () { window.__onAppLockResult && window.__onAppLockResult(true, ''); }, 0);
+    },
+    disableAppLock: function () {
+      try { localStorage.setItem('urti_applock', '0'); } catch (e) {}
+      setTimeout(function () { window.__onAppLockResult && window.__onAppLockResult(true, ''); }, 0);
+    },
+    backupStatus: function () {
+      return JSON.stringify({
+        dir: window.__mockBackupDirectory || '',
+        hasPassword: !!window.__mockBackupEncryption,
+        lastBackup: 0,
+        lastResult: ''
+      });
+    },
+    chooseBackupDirectory: function () {
+      window.__mockBackupDirectory = 'browser-preview-directory';
+      setTimeout(function () {
+        window.__onBackupDirectory && window.__onBackupDirectory(true, window.__mockBackupDirectory);
+      }, 0);
+    },
+    configureBackupEncryption: function (enabled) {
+      window.__mockBackupEncryption = !!enabled;
+      return '';
+    },
+    runBackupNow: function () {
+      setTimeout(function () {
+        window.__onBackupResult && window.__onBackupResult(false, '浏览器预览不生成真实备份文件');
+      }, 0);
+    },
+    chooseRestoreBackup: function () {
+      setTimeout(function () {
+        window.__onRestoreResult && window.__onRestoreResult(false, '浏览器预览不执行真实恢复');
+      }, 0);
+    },
     toast: function (m) { toast(m); }
   };
 
@@ -84,6 +137,11 @@
   var TRIGGERS = ['食物', '药物', '冷热变化', '压力情绪', '运动出汗', '感染', '酒精', '熬夜', '不明'];
   var SYMPTOMS = ['眼睑/口唇肿胀', '腹痛', '胸闷气短', '头晕', '关节痛'];
   var EFFECTS = ['明显缓解', '部分缓解', '无效'];
+  var WEATHERS = ['晴', '阴', '雨', '潮湿', '干冷', '炎热'];
+  var SLEEP_QUALITIES = ['好', '一般', '差'];
+  var MENSTRUAL_STATES = ['不适用', '经期', '经期前', '排卵期'];
+  var AE_AREAS = ['眼睑', '口唇', '舌', '喉头', '面部', '手足', '生殖器', '腹部', '其他'];
+  var AE_SEVERITIES = ['轻度', '中度', '重度', '紧急'];
   var WHEAL_LABEL = ['无风团', '<20个', '20-50个', '>50个'];
   var ITCH_LABEL = ['不痒', '轻微', '明显', '剧烈'];
   var STOMACH_LABEL = ['无不适', '偶有', '明显', '持续'];
@@ -118,7 +176,20 @@
     regimens: [],
     foodLogs: [],
     uctLogs: [],
-    settings: { bioPreAlert: true, lastVisit: '', uctPrompt: '' }
+    dlqiLogs: [],
+    aectLogs: [],
+    aeLogs: [],
+    settings: {
+      bioPreAlert: true,
+      lastVisit: '',
+      uctPrompt: '',
+      recordReminderEnabled: true,
+      recordReminderTime: '21:00',
+      appLockEnabled: false,
+      backupEnabled: false,
+      backupTime: '03:00',
+      backupEncrypted: false
+    }
   };
 
   var state = {
@@ -136,10 +207,17 @@
 
   /* ================= 数据 ================= */
   var data = loadData();
-  data.uctLogs = data.uctLogs || [];
-  data.settings = Object.assign({}, DEFAULT_DATA.settings, data.settings || {});
+  normalizeData();
   if (window.I18N) {
     I18N.setLang(data.settings && data.settings.lang === 'en' ? 'en' : 'zh');
+  }
+
+  function normalizeData() {
+    data.settings = Object.assign({}, DEFAULT_DATA.settings, data.settings || {});
+    ['attacks', 'medLogs', 'bioLogs', 'reminders', 'regimens', 'foodLogs',
+      'uctLogs', 'dlqiLogs', 'aectLogs', 'aeLogs'].forEach(function (key) {
+      if (!Array.isArray(data[key])) data[key] = [];
+    });
   }
 
   function loadData() {
@@ -290,10 +368,18 @@
         enabled: true
       });
     }
+    list.push({
+      id: 'record-daily',
+      label: '今天的风团和瘙痒情况记一下吧',
+      type: 'record',
+      time: data.settings.recordReminderTime || '21:00',
+      enabled: data.settings.recordReminderEnabled !== false
+    });
     return list;
   }
 
   function syncReminders() {
+    A('saveData', JSON.stringify(data));
     A('setReminders', JSON.stringify(alarmsPayload()));
   }
 
@@ -359,6 +445,28 @@
   }
 
   /* ================= 首页 ================= */
+  function hasDailyRecord(date) {
+    return data.attacks.some(function (a) { return a.date === date; });
+  }
+
+  function logNoSymptoms() {
+    if (hasDailyRecord(today())) {
+      toast('今天已有记录');
+      return;
+    }
+    data.attacks.push({
+      id: uid(), date: today(), time: nowTime(),
+      wheals: 0, itch: 0, stomach: 0,
+      areas: [], triggers: [], symptoms: [], medText: '', note: '', photos: [],
+      createdAt: Date.now(), quick: true, noSymptoms: true
+    });
+    state.quick = null;
+    save();
+    syncReminders();
+    renderAll();
+    toast('今日无症状已记录');
+  }
+
   function renderHome() {
     var t = today();
     var latest = latestAttackOf(t);
@@ -386,6 +494,19 @@
       '</div>' +
       '</div>';
 
+    /* 本周记录进度 */
+    var monday = toISO(weekMonday(new Date()));
+    var weekCount = 0;
+    for (var wi = 0; wi < 7; wi++) {
+      if (hasDailyRecord(addDays(monday, wi))) weekCount++;
+    }
+    html += '<div class="card week-card">' +
+      '<div class="week-head"><div class="card-t"><span class="dot"></span>本周 UAS7</div>' +
+      '<span class="week-count">已记录 ' + weekCount + '/7 天</span></div>' +
+      '<div class="week-track"><i style="width:' + Math.round(weekCount / 7 * 100) + '%"></i></div>' +
+      '<div class="tiny" style="margin-top:8px">每天记一次，周评分更完整</div>' +
+      '</div>';
+
     /* 每日心语 */
     var qi = state.quoteIndex;
     if (qi === null || qi === undefined) {
@@ -406,12 +527,18 @@
       itch: latest ? Number(latest.itch) : 0,
       stomach: latest ? Number(latest.stomach) || 0 : 0
     };
-    html += '<div class="card">' +
+    html += '<div class="card" id="quickCard">' +
       '<div class="card-h"><div class="card-t"><span class="dot"></span>今日快速评分</div>' +
       '<span class="tiny">' + (recorded ? '点击可更新' : '点击即记录') + '</span></div>' +
       scaleBlock('wheals', '风团数量', WHEAL_LABEL, lv.wheals) +
       scaleBlock('itch', '瘙痒程度', ITCH_LABEL, lv.itch) +
       scaleBlock('stomach', '胃痛 / 烧心', STOMACH_LABEL, lv.stomach) +
+      (!recorded
+        ? '<button class="btn ghost block sm no-symptom-btn" data-act="noSymptoms">' + icon('check') + '今日无症状</button>' +
+          '<div class="tiny no-symptom-tip">没有风团和瘙痒，也可以一键打卡</div>'
+        : dayUAS(t) === 0
+          ? '<div class="no-symptom-done">' + icon('check') + '今日无症状已打卡</div>'
+          : '') +
       '</div>';
 
     /* 今日饮食 */
@@ -432,14 +559,16 @@
     var medRows = '';
     dueRems.forEach(function (r) {
       (r.times || []).forEach(function (tm) {
-        var done = todayLogs.some(function (m) { return m.reminderId === r.id; });
+        var done = todayLogs.some(function (m) {
+          return m.reminderId === r.id && (m.reminderTime ? m.reminderTime === tm : true);
+        });
         medRows += '<div class="item">' +
           '<div class="item-ico' + (done ? '' : ' warn') + '">' + icon('pill') + '</div>' +
           '<div class="item-body"><div class="item-title">' + esc(r.label) + '</div>' +
           '<div class="item-sub">' + tm + ' · ' + (done ? '今日已服用' : '待服用') + '</div></div>' +
           (done
             ? '<span class="sev s1"><i></i>已完成</span>'
-            : '<button class="btn sm soft" data-act="quickTake" data-rem="' + r.id + '">记录服用</button>') +
+            : '<button class="btn sm soft" data-act="quickTake" data-rem="' + r.id + '" data-time="' + tm + '">记录服用</button>') +
           '</div>';
       });
     });
@@ -528,7 +657,7 @@
     var scores = days7.map(dayUAS).filter(function (v) { return v > 0; });
     var avg = scores.length ? (scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : 0;
 
-    var html = '<div class="seg">' +
+    var html = renderAeCard() + '<div class="seg">' +
       segBtn('7', '近 7 天') + segBtn('30', '近 30 天') + segBtn('all', '全部') +
       '</div>';
 
@@ -813,6 +942,18 @@
       return ta < tb ? -1 : 1;
     });
 
+    var recordOn = data.settings.recordReminderEnabled !== false;
+    var recordTime = data.settings.recordReminderTime || '21:00';
+    html += '<div class="card record-reminder">' +
+      '<div class="card-h"><div class="card-t"><span class="dot"></span>每日记录提醒</div>' +
+      '<button class="switch' + (recordOn ? ' on' : '') + '" data-act="recordToggle" aria-label="每日记录提醒"></button></div>' +
+      '<div class="record-rem-main">' +
+      '<input type="time" id="record-time" value="' + esc(recordTime) + '"' + (recordOn ? '' : ' disabled') + '>' +
+      '<div class="record-rem-copy">当天已记录不再提醒；未记录会稍晚补提醒一次（不跨天）。</div>' +
+      '</div>' +
+      '<div class="tiny" style="margin-top:10px;line-height:1.6">与同一时间的服药提醒合并为一条通知，点开即可评分。</div>' +
+      '</div>';
+
     html += '<div class="card">' +
       '<div class="card-h"><div class="card-t"><span class="dot"></span>每日服药提醒</div>' +
       '<button class="link-btn" data-act="remNew">新增</button></div>';
@@ -852,11 +993,35 @@
         : '<div class="empty"><b>暂无注射计划</b>在「用药 - 生物制剂」中记录后自动生成</div>') +
       '</div>';
 
-    html += '<div class="card tight">' +
-      '<div class="tiny" style="line-height:1.6">提示：部分手机（小米、华为、OPPO 等）需在系统设置中允许「自启动 / 后台运行」并关闭省电限制，提醒才能稳定送达。</div>' +
-      '</div>';
+    html += reminderReliabilityCard();
 
     el('view-reminders').innerHTML = html;
+  }
+
+  function reminderReliabilityCard() {
+    var check = {};
+    try { check = JSON.parse(A('systemCheck')) || {}; } catch (e) {}
+    function stateText(ok) { return ok ? '正常' : '需检查'; }
+    function stateClass(ok) { return ok ? 's1' : 's2'; }
+    var html = '<div class="card reliability-card">' +
+      '<div class="card-h"><div class="card-t"><span class="dot"></span>提醒可靠性</div>' +
+      '<span class="tiny">' + esc(check.manufacturer || '未知厂商') + '</span></div>' +
+      '<div class="reliability-grid">' +
+      '<div><span>通知</span><b class="sev ' + stateClass(!!check.notif) + '">' + stateText(!!check.notif) + '</b></div>' +
+      '<div><span>精确闹钟</span><b class="sev ' + stateClass(!!check.exact) + '">' + stateText(!!check.exact) + '</b></div>' +
+      '<div><span>电池优化</span><b class="sev ' + stateClass(!!check.batteryUnrestricted) + '">' +
+      (check.batteryUnrestricted ? '已解除限制' : '仍有限制') + '</b></div>' +
+      '<div><span>已注册提醒</span><b>' + (Number(check.scheduled) || 0) + ' 项</b></div></div>' +
+      '<div class="tiny" style="margin:10px 0;line-height:1.6">自启动状态无法由应用直接检测，请在厂商系统设置中手动确认允许自启动与后台运行。</div>' +
+      '<div class="backup-actions">' +
+      '<button class="btn ghost sm" data-act="openAutoStart">自启动设置</button>' +
+      '<button class="btn ghost sm" data-act="openBattery">电池设置</button>' +
+      '<button class="btn ghost sm" data-act="openExactAlarm">精确闹钟设置</button>' +
+      '<button class="btn soft sm" data-act="reminderTest">发送测试通知</button></div>' +
+      '<div class="tiny" style="margin-top:8px">' +
+      (hasAndroid ? '自检将在 10 秒后发测试通知，请留意系统通知栏。' : '浏览器预览不发送系统通知') +
+      '</div></div>';
+    return html;
   }
 
   /* ================= 统计页 ================= */
@@ -872,7 +1037,7 @@
     var worst = d30.reduce(function (m, d) { return Math.max(m, dayUAS(d)); }, 0);
     var medCount = data.medLogs.filter(function (m) { return m.date >= d30[0]; }).length;
 
-    var html = renderUctCard() + '<div class="card">' +
+    var html = renderUctCard() + renderScaleCard('dlqi') + renderScaleCard('aect') + '<div class="card">' +
       '<div class="card-h"><div class="card-t"><span class="dot"></span>UAS7 周评分</div>' +
       '<span class="sev s' + sevLevel(uas7 / 7) + '"><i></i>' + grade + '</span></div>' +
       '<div style="display:flex;align-items:baseline;gap:8px">' +
@@ -925,6 +1090,7 @@
       '<div class="card-h"><div class="card-t"><span class="dot"></span>近 14 天趋势</div><span class="tiny">每日 UAS</span></div>' +
       miniChart(14) + '</div>';
 
+    html += associationCard();
     html += rankCard('常见诱因', countTags('triggers'), TRIGGERS) +
       rankCard('常见部位', countTags('areas'), AREAS) +
       rankCard('用药频次', countMeds(), []);
@@ -932,7 +1098,7 @@
     html += '<div class="card">' +
       '<div class="card-h"><div class="card-t"><span class="dot"></span>就诊摘要</div>' +
       '<span class="tiny">给医生看</span></div>' +
-      '<div class="tiny" style="line-height:1.7">把上次就诊以来的评分趋势、发作天数、用药、注射、UCT 评估和照片整理成一页，可导出图片发给医生。</div>' +
+      '<div class="tiny" style="line-height:1.7">把上次就诊以来的评分趋势、发作天数、用药、注射、UCT、DLQI、AECT、血管性水肿和照片整理成一页，可导出 PDF 或图片发给医生。</div>' +
       '<button class="btn soft block sm" style="margin-top:12px" data-act="visitOpen">生成就诊摘要</button></div>';
 
     html += '<div class="card">' +
@@ -1178,6 +1344,167 @@
       '<button class="btn" data-act="uctNew">现在评估</button></div>');
   }
 
+  /* ================= DLQI / AECT 通用量表 ================= */
+  var DLQI_STD_OPTS = [['没有', 0], ['有一点', 1], ['比较大', 2], ['非常大', 3]];
+  var DLQI_NA_OPTS = DLQI_STD_OPTS.concat([['不适用', 0]]);
+  var SCALE_DEFS = {
+    dlqi: {
+      title: '皮肤病生活质量指数（DLQI）', logKey: 'dlqiLogs', max: 30,
+      description: '10 个问题，回忆近 7 天皮肤症状对生活的影响',
+      intro: '请回忆过去 7 天，选择最符合的一项。每题 0-3 分，总分越高表示影响越大。',
+      disclaimer: 'DLQI 是生活质量自评工具，不构成诊断；不适用项按 0 分计。',
+      items: [
+        '过去 7 天内，您的皮肤有多痒、酸痛、疼痛或刺痛？',
+        '过去 7 天内，您因皮肤问题感到有多尴尬或不自在？',
+        '过去 7 天内，皮肤问题对购物、做家务或园艺的影响有多大？',
+        '过去 7 天内，皮肤问题对您选择衣服的影响有多大？',
+        '过去 7 天内，皮肤问题对社交或休闲活动的影响有多大？',
+        '过去 7 天内，皮肤问题对运动的影响有多大？',
+        '过去 7 天内，皮肤问题对工作或学习的影响有多大？',
+        '过去 7 天内，皮肤问题对与伴侣、亲密朋友或亲属关系的影响有多大？',
+        '过去 7 天内，皮肤问题对性生活的影响有多大？',
+        '过去 7 天内，治疗或护理皮肤带来的困扰有多大？'
+      ],
+      options: null
+    },
+    aect: {
+      title: '血管性水肿控制测试（AECT）', logKey: 'aectLogs', max: 16,
+      description: '4 个问题，回忆近 4 周血管性水肿的控制情况',
+      intro: '请回忆过去 4 周，选择最符合的一项。每题 0-4 分，总分越高表示控制越好。',
+      disclaimer: 'AECT 是血管性水肿自评工具，不构成诊断；10 分及以上提示控制良好。',
+      items: [
+        '过去 4 周内，您的血管性水肿发作有多频繁？',
+        '过去 4 周内，血管性水肿对您生活质量的影响有多大？',
+        '过去 4 周内，发作的不可预测性让您有多困扰？',
+        '过去 4 周内，您认为治疗对血管性水肿的控制程度如何？'
+      ],
+      options: null
+    }
+  };
+  SCALE_DEFS.dlqi.options = [
+    DLQI_STD_OPTS, DLQI_STD_OPTS, DLQI_STD_OPTS, DLQI_STD_OPTS, DLQI_STD_OPTS,
+    DLQI_STD_OPTS,
+    [['无法工作学习', 3], ['影响很大', 2], ['有一点', 1], ['没有', 0], ['不适用', 0]],
+    DLQI_NA_OPTS, DLQI_NA_OPTS, DLQI_STD_OPTS
+  ];
+  SCALE_DEFS.aect.options = [
+    [['每天都有', 0], ['每周多次', 1], ['每周约 1 次', 2], ['少于每周 1 次', 3], ['没有发作', 4]],
+    [['极大', 0], ['较大', 1], ['中等', 2], ['轻微', 3], ['没有', 4]],
+    [['非常困扰', 0], ['比较困扰', 1], ['有些困扰', 2], ['很少困扰', 3], ['完全不困扰', 4]],
+    [['完全未控制', 0], ['控制较少', 1], ['部分控制', 2], ['控制较好', 3], ['完全控制', 4]]
+  ];
+
+  function scaleList(type) {
+    var def = SCALE_DEFS[type];
+    return (data[def.logKey] || []).slice().sort(function (a, b) {
+      if (a.date === b.date) return (a.createdAt || 0) < (b.createdAt || 0) ? 1 : -1;
+      return a.date < b.date ? 1 : -1;
+    });
+  }
+
+  function latestScale(type, dates) {
+    var list = scaleList(type);
+    for (var i = 0; i < list.length; i++) {
+      if (!dates || dates.indexOf(list[i].date) >= 0) return list[i];
+    }
+    return null;
+  }
+
+  function scaleScore(rec) {
+    var sum = 0;
+    (rec.a || []).forEach(function (v) { sum += Number(v) || 0; });
+    return sum;
+  }
+
+  function scaleGrade(type, score) {
+    if (type === 'aect') return score >= 10 ? '控制良好' : '控制欠佳';
+    if (score <= 1) return '无影响';
+    if (score <= 5) return '轻度影响';
+    if (score <= 10) return '中度影响';
+    if (score <= 20) return '非常明显';
+    return '极大影响';
+  }
+
+  function renderScaleCard(type) {
+    var def = SCALE_DEFS[type];
+    var list = scaleList(type);
+    var latest = list.length ? list[0] : null;
+    var html = '<div class="card scale-card"><div class="card-h"><div class="card-t"><span class="dot"></span>' +
+      def.title + '</div><button class="link-btn" data-act="scaleNew" data-type="' + type + '">开始评估</button></div>';
+    if (!latest) {
+      html += '<div class="empty" style="padding:10px 0 12px"><b>还没有评估记录</b>' + def.description + '</div>';
+    } else {
+      var score = scaleScore(latest);
+      var good = type === 'aect' ? score >= 10 : score <= 1;
+      html += '<div class="uct-row"><div class="uct-num">' + score + '<small>/' + def.max + '</small></div>' +
+        '<div style="flex:1"><span class="sev s' + (good ? 1 : 2) + '"><i></i>' + scaleGrade(type, score) + '</span>' +
+        '<div class="tiny" style="margin-top:7px">评估于 ' + fmtDateCN(latest.date) + '</div></div></div>' +
+        '<div class="scale-history">' + list.slice(0, 3).map(function (rec) {
+          return '<div class="vs-row"><span class="vs-k">' + rec.date + '</span><span class="vs-v">' +
+            scaleScore(rec) + '/' + def.max + ' · ' + scaleGrade(type, scaleScore(rec)) + '</span></div>';
+        }).join('') + '</div>';
+    }
+    html += '<button class="btn soft block sm" style="margin-top:10px" data-act="scaleNew" data-type="' + type + '">' +
+      (latest ? '重新评估' : '开始评估') + '</button>' +
+      '<div class="tiny" style="margin-top:10px;line-height:1.6">' + def.disclaimer + '</div></div>';
+    return html;
+  }
+
+  function openScaleForm(type) {
+    if (!SCALE_DEFS[type]) return;
+    var count = SCALE_DEFS[type].items.length;
+    var answers = [], picks = [];
+    for (var i = 0; i < count; i++) { answers.push(null); picks.push(null); }
+    draft.scale = { type: type, date: today(), a: answers, picks: picks };
+    renderScaleForm();
+  }
+
+  function syncScaleFields() {
+    if (draft.scale && el('scale-date')) draft.scale.date = el('scale-date').value;
+  }
+
+  function renderScaleForm() {
+    var rec = draft.scale;
+    if (!rec) return;
+    var def = SCALE_DEFS[rec.type];
+    var html = sheetHeader(def.title) +
+      '<div class="tiny" style="margin:-4px 0 16px;line-height:1.6">' + def.intro + '</div>';
+    def.items.forEach(function (question, i) {
+      html += '<div class="uct-q"><div class="uct-q-t"><span class="qn">' + (i + 1) + '.</span> ' +
+        question + '</div><div class="uct-opts scale-opts">';
+      def.options[i].forEach(function (option, oi) {
+        html += '<button data-act="scalePick" data-i="' + i + '" data-o="' + oi + '"' +
+          (rec.picks[i] === oi ? ' class="on"' : '') + '>' + option[0] +
+          '<span class="option-score">' + option[1] + '</span></button>';
+      });
+      html += '</div></div>';
+    });
+    html += '<div class="field"><label>评估日期</label><input type="date" id="scale-date" value="' +
+      esc(rec.date) + '"></div><div class="tiny" style="margin-bottom:12px">' + def.disclaimer + '</div>' +
+      '<button class="btn block" data-act="scaleSave">保存评估</button>';
+    openSheet(html);
+  }
+
+  function saveScale() {
+    syncScaleFields();
+    var rec = draft.scale;
+    if (!rec) return;
+    var def = SCALE_DEFS[rec.type];
+    if (!rec.date) { toast('请选择日期'); return; }
+    for (var i = 0; i < def.items.length; i++) {
+      if (typeof rec.a[i] !== 'number') { toast('请完成全部问题'); return; }
+    }
+    var saved = {
+      id: uid(), date: rec.date, a: rec.a.slice(), score: scaleScore(rec), createdAt: Date.now()
+    };
+    data[def.logKey].push(saved);
+    save();
+    closeSheet();
+    renderStats();
+    if (state.tab === 'visit') renderVisit();
+    toast('评估已保存');
+  }
+
   /* ================= 就诊摘要 ================= */
   function visitDates(range) {
     if (range === 'since' && data.settings.lastVisit) {
@@ -1255,6 +1582,10 @@
     var dates = visitDates(range);
     var st = visitStats(dates);
     var uct = latestUct();
+    var dlqi = latestScale('dlqi', dates);
+    var aect = latestScale('aect', dates);
+    var aes = aeList(dates);
+    var latestAe = aes.length ? aes[0] : null;
     var trigMap = countTagsIn('triggers', dates);
     var medMap = medSummary(dates);
     var photos = photosIn(dates);
@@ -1284,6 +1615,19 @@
       '<div class="stat"><b>' + (st.worst || '—') + '</b><span>最重一天 /6</span></div>' +
       '</div>';
 
+    html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>血管性水肿</div>' +
+      '<span class="tiny">' + aes.length + ' 次</span></div>';
+    if (latestAe) {
+      html += '<div class="vs-row"><span class="vs-k">最近一次</span><span class="vs-v">' +
+        latestAe.date + ' ' + (latestAe.time || '') + '</span></div>' +
+        '<div class="vs-row"><span class="vs-k">部位与严重度</span><span class="vs-v">' +
+        esc((latestAe.sites || []).join('、')) + ' · ' + esc(latestAe.severity || '') + '</span></div>' +
+        (aeHasAirwayRisk(latestAe) ? aeEmergencyHtml() : '');
+    } else {
+      html += '<div class="empty" style="padding:8px 0 4px">本区间暂无血管性水肿记录</div>';
+    }
+    html += '</div>';
+
     html += '<div class="card">' +
       '<div class="card-h"><div class="card-t"><span class="dot"></span>控制评估</div>' +
       '<span class="tiny">UCT</span></div>';
@@ -1296,6 +1640,10 @@
       html += '<div class="empty" style="padding:8px 0 10px">本区间还没有 UCT 评估</div>' +
         '<button class="btn soft block sm" data-act="uctNew">现在评估</button>';
     }
+    html += '<div class="vs-row"><span class="vs-k">DLQI</span><span class="vs-v">' +
+      (dlqi ? scaleScore(dlqi) + '/30 · ' + scaleGrade('dlqi', scaleScore(dlqi)) + ' · ' + dlqi.date : '本区间未评估') + '</span></div>' +
+      '<div class="vs-row"><span class="vs-k">AECT</span><span class="vs-v">' +
+      (aect ? scaleScore(aect) + '/16 · ' + scaleGrade('aect', scaleScore(aect)) + ' · ' + aect.date : '本区间未评估') + '</span></div>';
     html += '</div>';
 
     html += '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>评分趋势</div>' +
@@ -1342,7 +1690,9 @@
 
     html += '<div class="card">' +
       '<div class="tiny" style="line-height:1.7">本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。</div>' +
-      '<button class="btn soft block" style="margin-top:12px" data-act="exportVisitPng">' +
+      '<button class="btn block" style="margin-top:12px" data-act="exportVisitPdf">' +
+      icon('download') + '导出 PDF（含趋势图）</button>' +
+      '<button class="btn soft block sm" style="margin-top:8px" data-act="exportVisitPng">' +
       icon('download') + '导出图片（发给医生）</button>' +
       '<button class="btn ghost block sm" style="margin-top:8px" data-act="exportVisitTxt">导出文字报告</button>' +
       '</div>';
@@ -1353,6 +1703,10 @@
   function visitLines(dates) {
     var st = visitStats(dates);
     var uct = latestUct();
+    var dlqi = latestScale('dlqi', dates);
+    var aect = latestScale('aect', dates);
+    var aes = aeList(dates);
+    var latestAe = aes.length ? aes[0] : null;
     var trigMap = countTagsIn('triggers', dates);
     var medMap = medSummary(dates);
     var lines = [];
@@ -1371,6 +1725,15 @@
       lines.push('UCT 控制评估：' + us + '/16（' + uctGrade(us) + '，' + uct.date + '）');
     } else {
       lines.push('UCT 控制评估：未评估');
+    }
+    lines.push(dlqi ? 'DLQI 生活质量评估：' + scaleScore(dlqi) + '/30（' +
+      scaleGrade('dlqi', scaleScore(dlqi)) + '，' + dlqi.date + '）' : 'DLQI 生活质量评估：未评估');
+    lines.push(aect ? 'AECT 控制评估：' + scaleScore(aect) + '/16（' +
+      scaleGrade('aect', scaleScore(aect)) + '，' + aect.date + '）' : 'AECT 控制评估：未评估');
+    lines.push('血管性水肿：' + aes.length + ' 次');
+    if (latestAe) {
+      lines.push('最近一次血管性水肿：' + latestAe.date + ' ' + (latestAe.time || '') +
+        '（' + (latestAe.sites || []).join('、') + '，' + (latestAe.severity || '') + '）');
     }
     lines.push('');
     lines.push('【可疑诱因】');
@@ -1420,11 +1783,16 @@
     g.closePath();
   }
 
-  function exportVisitPng() {
+  function exportVisitPng(format) {
+    format = format === 'pdf' ? 'pdf' : 'png';
     var range = state.visitRange || (data.settings.lastVisit ? 'since' : '4w');
     var dates = visitDates(range);
     var st = visitStats(dates);
     var uct = latestUct();
+    var dlqi = latestScale('dlqi', dates);
+    var aect = latestScale('aect', dates);
+    var aes = aeList(dates);
+    var latestAe = aes.length ? aes[0] : null;
     var trigMap = countTagsIn('triggers', dates);
     var medMap = medSummary(dates);
     var trig = sortedKeys(trigMap, 5);
@@ -1434,7 +1802,7 @@
 
     var W = 750, PAD = 44;
     var nTrig = Math.max(trig.length, 1), nMed = Math.max(meds.length, 1);
-    var H = 150 + 24 + 3 * 96 + 70 + 34 + 40 + 190 + 46 +
+    var H = 150 + 24 + 5 * 96 + 70 + 34 + 40 + 190 + 46 +
       (28 + nTrig * 48) + 40 + (28 + nMed * 48) + (photos.length ? 40 + 226 : 0) + 118;
 
     var cv = document.createElement('canvas');
@@ -1480,7 +1848,11 @@
       ['UAS7（近 7 天）', st.uas7 + ' / 42'],
       ['最重一天', (st.worst || 0) + ' / 6'],
       ['服药次数', unit(st.meds)],
-      ['生物制剂注射', unit(st.bios)]
+      ['生物制剂注射', unit(st.bios)],
+      ['DLQI', dlqi ? scaleScore(dlqi) + ' / 30' : '—'],
+      ['AECT', aect ? scaleScore(aect) + ' / 16' : '—'],
+      ['血管性水肿', unit(aes.length)],
+      ['最近一次血管性水肿', latestAe ? latestAe.date : '—']
     ];
     var y = 150;
     for (var i = 0; i < metrics.length; i++) {
@@ -1491,7 +1863,7 @@
       txt(metrics[i][1], x, yy + 26, 27, '#17232E', 700);
     }
 
-    y = 150 + 24 + 3 * 96;
+    y = 150 + 24 + 5 * 96;
     g.fillStyle = '#E5F6F3';
     rrect(g, PAD, y, W - PAD * 2, 70, 16);
     g.fill();
@@ -1565,10 +1937,14 @@
       g.fillRect(PAD, fy - 24, W - PAD * 2, 1);
       txt(T('本摘要由本人日常记录整理，仅用于就诊沟通，不作为诊断依据。'), PAD, fy, 14, '#93A2B0');
       var b64 = cv.toDataURL('image/png').split(',')[1];
-      var name = '荨情记_就诊摘要_' + today() + '.png';
+      var name = '荨情记_就诊摘要_' + today() + '.' + format;
       if (window.I18N) name = I18N.fileName(name);
-      var res = A('exportImage', name, b64);
-      toast(res ? '已导出到 ' + res : '导出失败');
+      var res = A(format === 'pdf' ? 'exportPdf' : 'exportImage', name, b64);
+      if (format === 'pdf' && !hasAndroid) {
+        toast('浏览器预览已保存 PDF 参数，未生成 PDF 文件');
+      } else {
+        toast(res ? '已导出到 ' + res : '导出失败');
+      }
     }
 
     if (!photos.length) { finish(); return; }
@@ -1705,6 +2081,93 @@
       '<div class="rank">' + rows + '</div></div>';
   }
 
+  /* ================= 个人记录内关联统计 ================= */
+  function sleepCategory(value) {
+    if (value === '' || value == null || !isFinite(Number(value))) return '';
+    var hours = Number(value);
+    if (hours < 6) return '少于 6 小时';
+    if (hours <= 8) return '6-8 小时';
+    return '多于 8 小时';
+  }
+
+  function factorOnDay(spec, attacks) {
+    var present = false, known = spec.kind === 'trigger';
+    attacks.forEach(function (a) {
+      if (spec.kind === 'trigger') {
+        if ((a.triggers || []).indexOf(spec.value) >= 0) present = true;
+        return;
+      }
+      var value = '';
+      if (spec.kind === 'sleepHours') value = sleepCategory(a.sleepHours);
+      else value = a[spec.kind] || '';
+      if (value !== '') known = true;
+      if (value === spec.value) present = true;
+    });
+    return { present: present, known: known };
+  }
+
+  function averageScore(scores) {
+    if (!scores.length) return 0;
+    return scores.reduce(function (a, b) { return a + b; }, 0) / scores.length;
+  }
+
+  function associationRows() {
+    var specs = TRIGGERS.map(function (v) { return { kind: 'trigger', value: v, label: v }; });
+    WEATHERS.forEach(function (v) { specs.push({ kind: 'weather', value: v, label: '天气：' + v }); });
+    ['少于 6 小时', '6-8 小时', '多于 8 小时'].forEach(function (v) {
+      specs.push({ kind: 'sleepHours', value: v, label: '睡眠：' + v });
+    });
+    SLEEP_QUALITIES.forEach(function (v) {
+      specs.push({ kind: 'sleepQuality', value: v, label: '睡眠质量：' + v });
+    });
+    MENSTRUAL_STATES.forEach(function (v) {
+      specs.push({ kind: 'menstrual', value: v, label: '经期状态：' + v });
+    });
+
+    var days = {};
+    data.attacks.forEach(function (a) {
+      if (!a.date) return;
+      if (!days[a.date]) days[a.date] = { attacks: [], uas: dayUAS(a.date) };
+      days[a.date].attacks.push(a);
+    });
+    var rows = [];
+    specs.forEach(function (spec) {
+      var withFactor = [], withoutFactor = [];
+      Object.keys(days).forEach(function (date) {
+        var result = factorOnDay(spec, days[date].attacks);
+        if (result.present) withFactor.push(days[date].uas);
+        else if (result.known) withoutFactor.push(days[date].uas);
+      });
+      if (withFactor.length) {
+        rows.push({
+          label: spec.label, days: withFactor.length,
+          average: averageScore(withFactor),
+          compareDays: withoutFactor.length,
+          compare: averageScore(withoutFactor)
+        });
+      }
+    });
+    return rows;
+  }
+
+  function associationCard() {
+    var rows = associationRows();
+    var html = '<div class="card"><div class="card-h"><div class="card-t"><span class="dot"></span>诱因与发作关联</div></div>';
+    if (!rows.length) {
+      html += '<div class="empty" style="padding:8px 0 4px">暂无可分析的已记录因素</div>';
+    } else {
+      html += '<div class="assoc-head"><span>因素</span><span>有记录与对比</span></div>';
+      rows.forEach(function (row) {
+        html += '<div class="assoc-row"><div class="assoc-name">' + esc(row.label) + '</div>' +
+          '<div class="assoc-metrics"><span>有记录 ' + row.days + ' 天</span>' +
+          '<span>平均 UAS ' + row.average.toFixed(1) + '</span>' +
+          '<span>' + (row.compareDays ? '未出现该因素：平均 UAS ' + row.compare.toFixed(1) : '无对比记录') + '</span></div></div>';
+      });
+    }
+    html += '<div class="tiny" style="margin-top:10px;line-height:1.7">仅为个人记录内共现，不代表因果；记录越少越不稳定。仅统计有记录日期，未填写因素不作为未出现，无记录日期不当作无症状。</div></div>';
+    return html;
+  }
+
   /* ================= 照片 ================= */
   var photoCache = {};
   var PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -1748,12 +2211,14 @@
     el('scrim').classList.add('on');
     el('sheetWrap').classList.add('on');
     state.sheetOpen = true;
+    state.sheetKind = '';
   }
 
   function closeSheet() {
     el('scrim').classList.remove('on');
     el('sheetWrap').classList.remove('on');
     state.sheetOpen = false;
+    state.sheetKind = '';
     draft = {};
   }
 
@@ -1768,6 +2233,142 @@
     t.classList.add('on');
     clearTimeout(t._tm);
     t._tm = setTimeout(function () { t.classList.remove('on'); }, 2200);
+  }
+
+  /* ================= 血管性水肿独立记录 ================= */
+  function aeList(dates) {
+    return (data.aeLogs || []).filter(function (rec) {
+      return !dates || dates.indexOf(rec.date) >= 0;
+    }).sort(function (a, b) {
+      if (a.date === b.date) return (a.time || '') < (b.time || '') ? 1 : -1;
+      return a.date < b.date ? 1 : -1;
+    });
+  }
+
+  function aeHasAirwayRisk(rec) {
+    return rec.severity === '紧急' || (rec.sites || []).some(function (site) {
+      return site === '舌' || site === '喉头';
+    });
+  }
+
+  function aeEmergencyHtml() {
+    return '<div class="danger-note" role="alert"><b>气道警示</b><br>可能气道受累，请立即急诊或拨打120。不要仅等待或自行观察。</div>';
+  }
+
+  function renderAeCard() {
+    var list = aeList();
+    var html = '<div class="card ae-entry"><div class="card-h"><div class="card-t"><span class="dot"></span>血管性水肿</div>' +
+      '<button class="btn sm danger" data-act="aeNew">记录水肿</button></div>' +
+      '<div class="tiny" style="line-height:1.6;margin-bottom:8px">单独记录眼睑、口唇、舌、喉头等深部肿胀；舌或喉头肿胀需立即急诊。</div>';
+    if (!list.length) {
+      html += '<div class="empty" style="padding:12px 0 6px">暂无血管性水肿记录</div>';
+    } else {
+      list.slice(0, 5).forEach(function (rec) {
+        html += '<div class="item" data-act="aeEdit" data-id="' + rec.id + '">' +
+          '<div class="item-ico danger">' + icon('list') + '</div><div class="item-body">' +
+          '<div class="item-title">' + esc((rec.sites || []).join('、')) +
+          '<span class="sev s' + (aeHasAirwayRisk(rec) ? 3 : rec.severity === '重度' ? 2 : 1) + '">' +
+          esc(rec.severity || '未填写') + '</span></div>' +
+          '<div class="item-sub">' + rec.date + ' ' + (rec.time || '') +
+          (rec.durationHours !== '' && rec.durationHours != null ? ' · 持续 ' + rec.durationHours + ' 小时' : '') + '</div>' +
+          (aeHasAirwayRisk(rec) ? '<div class="danger-text">可能气道受累，请立即急诊或拨打120</div>' : '') +
+          '</div><span class="item-meta">编辑</span></div>';
+      });
+    }
+    return html + '</div>';
+  }
+
+  function openAeForm(id) {
+    var rec;
+    if (id) {
+      rec = (data.aeLogs || []).filter(function (x) { return x.id === id; })[0];
+      if (!rec) return;
+      rec = JSON.parse(JSON.stringify(rec));
+    } else {
+      rec = {
+        id: '', date: today(), time: nowTime(), sites: [], severity: '轻度',
+        durationHours: '', treatment: '', note: ''
+      };
+    }
+    draft.ae = rec;
+    renderAeForm();
+  }
+
+  function renderAeForm() {
+    var rec = draft.ae;
+    if (!rec) return;
+    var html = sheetHeader(rec.id ? '编辑血管性水肿记录' : '记录血管性水肿');
+    html += '<div class="field"><label>发生时间</label><div class="row-2">' +
+      '<input type="date" id="ae-date" value="' + esc(rec.date) + '">' +
+      '<input type="time" id="ae-time" value="' + esc(rec.time || '') + '"></div></div>';
+    html += '<div class="field"><label>肿胀部位（可多选）</label><div class="chip-row">' +
+      chips('sites', AE_AREAS, rec.sites) + '</div></div>';
+    html += '<div class="field"><label>严重度</label><div class="chip-row">' +
+      AE_SEVERITIES.map(function (severity) {
+        return '<button class="chip' + (rec.severity === severity ? ' on' : '') +
+          '" data-act="aeSeverity" data-v="' + severity + '">' + severity + '</button>';
+      }).join('') + '</div></div>';
+    if (aeHasAirwayRisk(rec)) html += aeEmergencyHtml();
+    html += '<div class="field"><label>持续小时（选填）</label>' +
+      '<input type="number" id="ae-duration" min="0" step="0.5" value="' + esc(rec.durationHours) + '"></div>' +
+      '<div class="field"><label>处理 / 用药（选填）</label>' +
+      '<input type="text" id="ae-treatment" placeholder="如：急诊处理、已用药物" value="' + esc(rec.treatment || '') + '"></div>' +
+      '<div class="field"><label>备注（选填）</label><textarea id="ae-note" placeholder="症状变化、诱因或就医情况">' +
+      esc(rec.note || '') + '</textarea></div>' +
+      '<div class="form-actions">' + (rec.id ? '<button class="btn danger" data-act="aeDelete">删除</button>' : '') +
+      '<button class="btn" data-act="aeSave">保存记录</button></div>';
+    openSheet(html);
+  }
+
+  function syncAeFields() {
+    var rec = draft.ae;
+    if (!rec) return;
+    if (el('ae-date')) rec.date = el('ae-date').value;
+    if (el('ae-time')) rec.time = el('ae-time').value;
+    if (el('ae-duration')) rec.durationHours = el('ae-duration').value;
+    if (el('ae-treatment')) rec.treatment = el('ae-treatment').value;
+    if (el('ae-note')) rec.note = el('ae-note').value;
+  }
+
+  function saveAe() {
+    syncAeFields();
+    var rec = draft.ae;
+    if (!rec) return;
+    if (!rec.date) { toast('请选择日期'); return; }
+    if (!(rec.sites || []).length) { toast('请选择肿胀部位'); return; }
+    if (rec.durationHours !== '') {
+      rec.durationHours = Number(rec.durationHours);
+      if (!isFinite(rec.durationHours) || rec.durationHours < 0) {
+        toast('请输入有效的持续小时数');
+        return;
+      }
+    }
+    if (rec.id) {
+      var idx = data.aeLogs.findIndex(function (x) { return x.id === rec.id; });
+      if (idx >= 0) data.aeLogs[idx] = rec;
+    } else {
+      rec.id = uid();
+      rec.createdAt = Date.now();
+      data.aeLogs.push(rec);
+    }
+    save();
+    closeSheet();
+    renderRecords();
+    renderVisit();
+    toast('已保存');
+  }
+
+  function deleteAe() {
+    var rec = draft.ae;
+    if (!rec || !rec.id) return;
+    confirmSheet('删除这条血管性水肿记录？', '删除后无法恢复。', function () {
+      data.aeLogs = data.aeLogs.filter(function (x) { return x.id !== rec.id; });
+      save();
+      closeSheet();
+      renderRecords();
+      renderVisit();
+      toast('已删除');
+    });
   }
 
   /* ================= 发作记录表单 ================= */
@@ -1790,7 +2391,11 @@
         symptoms: [],
         medText: '',
         note: '',
-        photos: []
+        photos: [],
+        weather: '',
+        sleepHours: '',
+        sleepQuality: '',
+        menstrual: ''
       };
     }
     draft.attack = src;
@@ -1826,6 +2431,17 @@
       chips('symptoms', SYMPTOMS, a.symptoms) + '</div>' +
       ((a.symptoms || []).length ? '<div class="tiny" style="color:#D25550;margin-top:8px">若出现胸闷、呼吸困难、喉头水肿，请立即就医。</div>' : '') +
       '</div>';
+
+    html += '<div class="field"><label>可选关联因素</label>' +
+      '<div class="row-2"><select id="f-weather" aria-label="天气"><option value="">天气：未填写</option>' +
+      WEATHERS.map(function (v) { return '<option value="' + v + '"' + (a.weather === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+      '</select><select id="f-sleep-quality" aria-label="睡眠质量"><option value="">睡眠质量：未填写</option>' +
+      SLEEP_QUALITIES.map(function (v) { return '<option value="' + v + '"' + (a.sleepQuality === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+      '</select></div><div class="row-2" style="margin-top:10px">' +
+      '<input type="number" id="f-sleep-hours" min="0" max="24" step="0.5" placeholder="睡眠小时（选填）" value="' + esc(a.sleepHours == null ? '' : a.sleepHours) + '">' +
+      '<select id="f-menstrual" aria-label="经期状态"><option value="">经期状态：未填写</option>' +
+      MENSTRUAL_STATES.map(function (v) { return '<option value="' + v + '"' + (a.menstrual === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') +
+      '</select></div><div class="tiny" style="margin-top:7px">天气、睡眠与经期信息均为选填，用于个人记录内关联观察。</div></div>';
 
     html += '<div class="field"><label>当时的用药情况（选填）</label>' +
       '<input type="text" id="f-med" placeholder="如：已服西替利嗪 1 片" value="' + esc(a.medText || '') + '"></div>';
@@ -1878,10 +2494,16 @@
     var a = draft.attack;
     if (!a) return;
     var d = el('f-date'), t = el('f-time'), m = el('f-med'), n = el('f-note');
+    var weather = el('f-weather'), sleepHours = el('f-sleep-hours');
+    var sleepQuality = el('f-sleep-quality'), menstrual = el('f-menstrual');
     if (d) a.date = d.value;
     if (t) a.time = t.value;
     if (m) a.medText = m.value;
     if (n) a.note = n.value;
+    if (weather) a.weather = weather.value;
+    if (sleepHours) a.sleepHours = sleepHours.value;
+    if (sleepQuality) a.sleepQuality = sleepQuality.value;
+    if (menstrual) a.menstrual = menstrual.value;
   }
 
   function saveAttack() {
@@ -1899,6 +2521,7 @@
       data.attacks.push(a);
     }
     save();
+    syncReminders();
     state.quick = null;
     closeSheet();
     renderAll();
@@ -1916,6 +2539,7 @@
       data.attacks = data.attacks.filter(function (x) { return x.id !== a.id; });
       state.quick = null;
       save();
+      syncReminders();
       closeSheet();
       renderAll();
       toast('已删除');
@@ -1939,6 +2563,10 @@
     if ((a.triggers || []).length) html += '<div class="kv"><span class="k">诱因</span><span class="v">' + esc(a.triggers.join('、')) + '</span></div>';
     if ((a.symptoms || []).length) html += '<div class="kv"><span class="k">伴随</span><span class="v" style="color:#D25550">' + esc(a.symptoms.join('、')) + '</span></div>';
     if (a.medText) html += '<div class="kv"><span class="k">用药</span><span class="v">' + esc(a.medText) + '</span></div>';
+    if (a.weather) html += '<div class="kv"><span class="k">天气</span><span class="v">' + esc(a.weather) + '</span></div>';
+    if (a.sleepHours !== '' && a.sleepHours != null) html += '<div class="kv"><span class="k">睡眠</span><span class="v">' + esc(a.sleepHours) + ' 小时</span></div>';
+    if (a.sleepQuality) html += '<div class="kv"><span class="k">睡眠质量</span><span class="v">' + esc(a.sleepQuality) + '</span></div>';
+    if (a.menstrual) html += '<div class="kv"><span class="k">经期状态</span><span class="v">' + esc(a.menstrual) + '</span></div>';
     if (a.note) html += '<div class="kv"><span class="k">备注</span><span class="v">' + esc(a.note) + '</span></div>';
 
     if ((a.photos || []).length) {
@@ -2208,6 +2836,8 @@
 
   /* ================= 设置 ================= */
   function openSettings() {
+    var lockValue = A('appLockEnabled');
+    if (typeof lockValue === 'boolean') data.settings.appLockEnabled = lockValue;
     var html = sheetHeader('设置');
     var lang = (window.I18N && I18N.lang === 'en') ? 'en' : 'zh';
     html += '<div class="set-row"><span>' + icon('gear') + '</span><span class="grow">语言 / Language</span>' +
@@ -2217,14 +2847,21 @@
       '<span class="val">' + (state.notif === 'granted' ? '已开启' : '未开启') + '</span>' +
       (state.notif !== 'granted' ? '<button class="btn sm soft" data-act="askNotif">开启</button>' : '') + '</div>';
 
+    html += '<div class="set-row"><span>' + icon('gear') + '</span><span class="grow">应用锁</span>' +
+      '<button class="switch' + (data.settings.appLockEnabled ? ' on' : '') + '" data-act="appLockToggle" aria-label="应用锁"></button></div>' +
+      '<div class="tiny settings-note">使用设备生物识别或锁屏凭据保护本机记录。</div>';
+
+    html += '<div class="set-row" data-act="backupOpen"><span>' + icon('download') + '</span>' +
+      '<span class="grow">完整备份与迁移</span><span class="val">含照片</span></div>';
+
+    html += '<div class="tiny settings-note">以下为纯 JSON 文本备份，不含照片；完整备份与迁移才可包含照片。</div>' +
+      '<div class="set-row" data-act="exportJson"><span>' + icon('download') + '</span>' +
+      '<span class="grow">导出数据备份</span><span class="val">JSON</span></div>' +
+      '<div class="set-row" data-act="importJson"><span>' + icon('list') + '</span>' +
+      '<span class="grow">从备份文本恢复</span><span class="val">粘贴导入</span></div>';
+
     html += '<div class="set-row" data-act="exportCsv"><span>' + icon('download') + '</span>' +
       '<span class="grow">导出记录（CSV）</span><span class="val">给医生看</span></div>';
-
-    html += '<div class="set-row" data-act="exportJson"><span>' + icon('download') + '</span>' +
-      '<span class="grow">导出数据备份</span><span class="val">JSON</span></div>';
-
-    html += '<div class="set-row" data-act="importJson"><span>' + icon('list') + '</span>' +
-      '<span class="grow">从备份文本恢复</span><span class="val">粘贴导入</span></div>';
 
     html += '<div class="set-row" data-act="clearAll"><span style="color:#D25550">' + icon('trash') + '</span>' +
       '<span class="grow" style="color:#D25550">清空全部数据</span></div>';
@@ -2234,6 +2871,93 @@
       '所有记录仅保存在本机，不上传网络。建议定期导出备份，换机或重装前先备份。</div></div>';
 
     openSheet(html);
+    state.sheetKind = 'settings';
+  }
+
+  function backupInfo() {
+    try { return JSON.parse(A('backupStatus')) || {}; } catch (e) { return {}; }
+  }
+
+  function openBackupPanel() {
+    var status = backupInfo();
+    var last = Number(status.lastBackup) || 0;
+    var html = sheetHeader('完整备份与迁移');
+    html += '<div class="tiny" style="line-height:1.7;margin-bottom:12px">将记录与照片保存到你选择的系统目录，可用于换机迁移。数据不会上传网络。</div>';
+    if (!hasAndroid) {
+      html += '<div class="banner"><span>浏览器预览仅模拟设置，不执行真实加密、备份或恢复。</span></div>';
+    }
+    html += '<div class="backup-status"><div class="kv"><span class="k">备份目录</span><span class="v backup-path">' +
+      esc(status.dir || '未选择备份目录') + '</span></div>' +
+      '<div class="kv"><span class="k">上次备份</span><span class="v">' +
+      (last ? esc(new Date(last).toLocaleString()) : '尚未备份') + '</span></div>' +
+      (status.lastResult ? '<div class="tiny backup-result">' + esc(status.lastResult) + '</div>' : '') + '</div>' +
+      '<button class="btn ghost block sm" data-act="backupChooseDir">选择备份目录</button>' +
+      '<div class="backup-actions" style="margin-top:10px">' +
+      '<button class="btn soft" data-act="backupNow">立即备份</button>' +
+      '<button class="btn ghost" data-act="backupRestore">从完整备份恢复</button></div>';
+
+    html += '<div class="set-row" style="margin-top:10px"><span class="grow">每日自动备份</span>' +
+      '<button class="switch' + (data.settings.backupEnabled ? ' on' : '') + '" data-act="backupToggle" aria-label="每日自动备份"></button></div>' +
+      '<div class="field"><label>自动备份时间</label><input type="time" id="backup-time" value="' +
+      esc(data.settings.backupTime || '03:00') + '"></div>' +
+      '<div class="set-row"><span class="grow">加密备份</span>' +
+      '<button class="switch' + (data.settings.backupEncrypted ? ' on' : '') + '" data-act="backupEncryption" aria-label="加密备份"></button></div>' +
+      '<div class="tiny" style="line-height:1.7">开启时需设置至少 6 位密码；恢复加密备份时需要同一密码。密码只交给系统备份模块，不写入记录数据。</div>' +
+      '<div class="tiny" style="margin-top:10px;line-height:1.7">恢复会替换当前记录，并合并备份中的照片；备份未包含的现有照片不会删除。建议先备份当前数据。</div>';
+    openSheet(html);
+    state.sheetKind = 'backup';
+  }
+
+  function hasBackupDirectory() {
+    if (backupInfo().dir) return true;
+    toast('请先选择备份目录');
+    return false;
+  }
+
+  function openBackupEncryptionForm() {
+    var html = sheetHeader('开启加密备份') +
+      '<div class="tiny" style="line-height:1.7;margin-bottom:14px">请妥善记住密码，遗忘后可能无法恢复加密备份。</div>' +
+      '<div class="field"><label>备份密码</label><input type="password" id="backup-password" autocomplete="new-password"></div>' +
+      '<div class="field"><label>确认密码</label><input type="password" id="backup-password-confirm" autocomplete="new-password"></div>' +
+      '<button class="btn block" data-act="backupEncryptionSave">确认开启</button>';
+    openSheet(html);
+    state.sheetKind = 'backupEncryption';
+  }
+
+  function configureEncryption(enabled, password) {
+    var result = A('configureBackupEncryption', enabled, password);
+    if (result) { toast(result); return; }
+    data.settings.backupEncrypted = enabled;
+    save();
+    syncReminders();
+    openBackupPanel();
+    if (!hasAndroid) {
+      toast('浏览器仅模拟开关，未执行真实加密');
+    } else {
+      toast(enabled ? '加密备份已开启' : '加密备份已关闭');
+    }
+  }
+
+  function saveBackupEncryption() {
+    var input = el('backup-password'), confirmInput = el('backup-password-confirm');
+    var password = input ? input.value : '';
+    var confirmation = confirmInput ? confirmInput.value : '';
+    if (password.length < 6) { toast('密码至少 6 位'); return; }
+    if (password !== confirmation) { toast('两次输入的密码不一致'); return; }
+    if (input) input.value = '';
+    if (confirmInput) confirmInput.value = '';
+    configureEncryption(true, password);
+    password = '';
+    confirmation = '';
+  }
+
+  function startBackupRestore() {
+    var html = sheetHeader('从完整备份恢复') +
+      '<div class="field"><label>备份密码（加密备份必填）</label><input type="password" id="restore-password"></div>' +
+      '<div class="tiny" style="margin:-4px 0 14px">未加密的备份可留空。选择文件后，恢复会替换当前记录并合并照片，不会删除其他现有照片。</div>' +
+      '<button class="btn block" data-act="backupRestoreGo">选择备份文件并恢复</button>';
+    openSheet(html);
+    state.sheetKind = 'backupRestore';
   }
 
   function importSheet() {
@@ -2252,6 +2976,7 @@
       var obj = JSON.parse(txt);
       if (!obj || !obj.attacks) throw new Error('格式不正确');
       data = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_DATA)), obj);
+      normalizeData();
       save();
       syncReminders();
       closeSheet();
@@ -2289,11 +3014,12 @@
     lines.push(csvLine(['荨情记 导出时间', new Date().toLocaleString()]));
     lines.push('');
     lines.push('【发作记录】');
-    lines.push(csvLine(['日期', '时间', '风团评分', '瘙痒评分', 'UAS总分', '胃痛/烧心(0-3)', '部位', '诱因', '伴随症状', '用药', '备注', '照片数']));
+    lines.push(csvLine(['日期', '时间', '风团评分', '瘙痒评分', 'UAS总分', '胃痛/烧心(0-3)', '部位', '诱因', '伴随症状', '用药', '天气', '睡眠小时', '睡眠质量', '经期状态', '备注', '照片数']));
     data.attacks.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (a) {
       lines.push(csvLine([a.date, a.time, a.wheals, a.itch, uas(a), Number(a.stomach) || 0,
         (a.areas || []).join('、'), (a.triggers || []).join('、'), (a.symptoms || []).join('、'),
-        a.medText || '', a.note || '', (a.photos || []).length]));
+        a.medText || '', a.weather || '', a.sleepHours == null ? '' : a.sleepHours,
+        a.sleepQuality || '', a.menstrual || '', a.note || '', (a.photos || []).length]));
     });
     lines.push('');
     lines.push('【服药记录】');
@@ -2313,6 +3039,27 @@
     (data.uctLogs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (u) {
       var s = uctScore(u);
       lines.push(csvLine([u.date].concat(u.a || [], [s, uctGrade(s)])));
+    });
+    lines.push('');
+    lines.push('【DLQI 生活质量评估】');
+    lines.push(csvLine(['评估日期', '题目1', '题目2', '题目3', '题目4', '题目5', '题目6', '题目7', '题目8', '题目9', '题目10', '总分(0-30)', '影响程度']));
+    (data.dlqiLogs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (rec) {
+      var dlqiScore = scaleScore(rec);
+      lines.push(csvLine([rec.date].concat(rec.a || [], [dlqiScore, scaleGrade('dlqi', dlqiScore)])));
+    });
+    lines.push('');
+    lines.push('【AECT 控制评估】');
+    lines.push(csvLine(['评估日期', '题目1', '题目2', '题目3', '题目4', '总分(0-16)', '控制情况']));
+    (data.aectLogs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (rec) {
+      var aectScore = scaleScore(rec);
+      lines.push(csvLine([rec.date].concat(rec.a || [], [aectScore, scaleGrade('aect', aectScore)])));
+    });
+    lines.push('');
+    lines.push('【血管性水肿记录】');
+    lines.push(csvLine(['日期', '时间', '部位', '严重度', '持续小时', '处理/用药', '备注']));
+    (data.aeLogs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (rec) {
+      lines.push(csvLine([rec.date, rec.time || '', (rec.sites || []).join('、'), rec.severity || '',
+        rec.durationHours == null ? '' : rec.durationHours, rec.treatment || '', rec.note || '']));
     });
     lines.push('');
     lines.push('【饮食记录】');
@@ -2368,6 +3115,20 @@
       case 'attackEdit': openAttackForm(t.dataset.id); break;
       case 'attackSave': saveAttack(); break;
       case 'attackDelete': deleteAttack(); break;
+      case 'aeNew':
+        closeSheet();
+        setTimeout(function () { openAeForm(); }, 50);
+        break;
+      case 'aeEdit': openAeForm(t.dataset.id); break;
+      case 'aeSave': saveAe(); break;
+      case 'aeDelete': deleteAe(); break;
+      case 'aeSeverity':
+        if (draft.ae) {
+          syncAeFields();
+          draft.ae.severity = t.dataset.v;
+          renderAeForm();
+        }
+        break;
 
       case 'formScale':
         if (draft.attack) {
@@ -2377,7 +3138,13 @@
         }
         break;
       case 'chipToggle':
-        if (draft.attack) {
+        if (draft.ae && t.dataset.key === 'sites') {
+          syncAeFields();
+          var siteIndex = draft.ae.sites.indexOf(t.dataset.v);
+          if (siteIndex >= 0) draft.ae.sites.splice(siteIndex, 1);
+          else draft.ae.sites.push(t.dataset.v);
+          renderAeForm();
+        } else if (draft.attack) {
           syncAttackFields();
           var key = t.dataset.key;
           var v = t.dataset.v;
@@ -2437,6 +3204,7 @@
           data.attacks.push(a);
         }
         save();
+        syncReminders();
         renderHome();
         renderRecords();
         renderStats();
@@ -2462,15 +3230,20 @@
         break;
       }
 
+      case 'noSymptoms':
+        logNoSymptoms();
+        break;
+
       case 'quickTake': {
         var rem = data.reminders.filter(function (r) { return r.id === t.dataset.rem; })[0];
         if (!rem) break;
         data.medLogs.push({
           id: uid(), date: today(), time: nowTime(),
           name: rem.label, dose: '', effect: '', note: '来自提醒', reminderId: rem.id,
-          createdAt: Date.now()
+          reminderTime: t.dataset.time || '', createdAt: Date.now()
         });
         save();
+        syncReminders();
         renderAll();
         toast('已记录服用');
         break;
@@ -2644,8 +3417,32 @@
         toast(data.settings.bioPreAlert ? '已开启提前一天提醒' : '已关闭提前提醒');
         break;
 
+      case 'recordToggle':
+        data.settings.recordReminderEnabled = !(data.settings.recordReminderEnabled !== false);
+        save();
+        syncReminders();
+        renderReminders();
+        toast(data.settings.recordReminderEnabled ? '已开启记录提醒' : '已关闭记录提醒');
+        if (data.settings.recordReminderEnabled && state.notif !== 'granted') {
+          setTimeout(function () { A('requestNotifPermission'); }, 300);
+        }
+        break;
+
       case 'askNotif':
         A('requestNotifPermission');
+        break;
+      case 'openAutoStart':
+        A('openAutoStartSettings');
+        break;
+      case 'openBattery':
+        A('openBatterySettings');
+        break;
+      case 'openExactAlarm':
+        A('openExactAlarmSettings');
+        break;
+      case 'reminderTest':
+        A('reminderSelfTest');
+        toast(hasAndroid ? '10 秒后发测试通知' : '浏览器预览不发送系统通知');
         break;
 
       case 'exportCsv':
@@ -2674,6 +3471,24 @@
       case 'uctSave':
         saveUct();
         break;
+      case 'scaleNew':
+        closeSheet();
+        setTimeout(function () { openScaleForm(t.dataset.type); }, 50);
+        break;
+      case 'scalePick':
+        if (draft.scale) {
+          syncScaleFields();
+          var scaleType = SCALE_DEFS[draft.scale.type];
+          var scaleIndex = Number(t.dataset.i);
+          var optionIndex = Number(t.dataset.o);
+          draft.scale.picks[scaleIndex] = optionIndex;
+          draft.scale.a[scaleIndex] = scaleType.options[scaleIndex][optionIndex][1];
+          renderScaleForm();
+        }
+        break;
+      case 'scaleSave':
+        saveScale();
+        break;
       case 'visitOpen':
         openVisit();
         break;
@@ -2693,6 +3508,9 @@
       case 'exportVisitPng':
         exportVisitPng();
         break;
+      case 'exportVisitPdf':
+        exportVisitPng('pdf');
+        break;
       case 'exportVisitTxt':
         exportVisitTxt();
         break;
@@ -2702,6 +3520,48 @@
         break;
       case 'importJson':
         importSheet();
+        break;
+      case 'appLockToggle':
+        state.appLockTarget = !data.settings.appLockEnabled;
+        A(state.appLockTarget ? 'enableAppLock' : 'disableAppLock');
+        break;
+      case 'backupOpen':
+        openBackupPanel();
+        break;
+      case 'backupChooseDir':
+        A('chooseBackupDirectory');
+        break;
+      case 'backupNow':
+        if (!hasBackupDirectory()) break;
+        syncReminders();
+        A('runBackupNow');
+        toast('正在备份，请稍候');
+        break;
+      case 'backupToggle':
+        var backupEnabled = !data.settings.backupEnabled;
+        if (backupEnabled && !hasBackupDirectory()) break;
+        data.settings.backupEnabled = backupEnabled;
+        save();
+        syncReminders();
+        openBackupPanel();
+        toast(backupEnabled ? '每日自动备份已开启' : '每日自动备份已关闭');
+        break;
+      case 'backupEncryption':
+        if (data.settings.backupEncrypted) configureEncryption(false, '');
+        else openBackupEncryptionForm();
+        break;
+      case 'backupEncryptionSave':
+        saveBackupEncryption();
+        break;
+      case 'backupRestore':
+        startBackupRestore();
+        break;
+      case 'backupRestoreGo':
+        var restoreInput = el('restore-password');
+        var restorePassword = restoreInput ? restoreInput.value : '';
+        if (restoreInput) restoreInput.value = '';
+        A('chooseRestoreBackup', restorePassword);
+        restorePassword = '';
         break;
       case 'doImport':
         doImport();
@@ -2728,11 +3588,31 @@
     else if (id.indexOf('b-') === 0) syncBioFields();
     else if (id.indexOf('r-') === 0) syncRemFields();
     else if (id.indexOf('rg-') === 0) syncRegFields();
+    else if (id.indexOf('ae-') === 0) syncAeFields();
+  });
+
+  /* 记录提醒与自动备份时间 */
+  document.addEventListener('change', function (e) {
+    if (!e.target) return;
+    if (e.target.id === 'record-time') {
+      var v = e.target.value;
+      if (!/^\d{2}:\d{2}$/.test(v)) return;
+      data.settings.recordReminderTime = v;
+      save();
+      syncReminders();
+      toast('记录提醒时间已保存');
+    } else if (e.target.id === 'backup-time') {
+      var backupTime = e.target.value;
+      if (!/^\d{2}:\d{2}$/.test(backupTime)) return;
+      data.settings.backupTime = backupTime || '03:00';
+      save();
+      syncReminders();
+      toast('自动备份时间已保存');
+    }
   });
 
   /* 图片加载失败兜底 */
-  document.addEventListener('error', function (e) {
-    if (e.target && e.target.tagName === 'IMG') {
+  document.addEventListener('error', function (e) {    if (e.target && e.target.tagName === 'IMG') {
       e.target.src = PLACEHOLDER;
     }
   }, true);
@@ -2756,6 +3636,17 @@
     } else if (state.tab === 'reminders') openRemForm();
   });
 
+  /* 通知直达今日评分 */
+  window.__openQuick = function () {
+    if (state.sheetOpen) closeSheet();
+    switchTab('home');
+    setTimeout(function () {
+      var q = el('quickCard');
+      if (q && q.scrollIntoView) q.scrollIntoView({ block: 'start' });
+    }, 80);
+    return true;
+  };
+
   /* 返回键（Android 调用） */
   window.__back = function () {
     if (state.sheetOpen) { closeSheet(); return true; }
@@ -2770,6 +3661,38 @@
     if (state.tab === 'reminders') renderReminders();
     if (state.sheetOpen) openSettings();
     if (stateStr === 'granted') toast('通知权限已开启');
+  };
+
+  window.__onAppLockResult = function (ok, msg) {
+    var target = state.appLockTarget;
+    var nativeValue = A('appLockEnabled');
+    if (ok && typeof target === 'boolean') data.settings.appLockEnabled = target;
+    else if (typeof nativeValue === 'boolean') data.settings.appLockEnabled = nativeValue;
+    state.appLockTarget = null;
+    save();
+    renderAll();
+    if (state.sheetKind === 'settings') openSettings();
+    toast(msg || (ok ? (data.settings.appLockEnabled ? '应用锁已开启' : '应用锁已关闭') : '应用锁设置失败'));
+  };
+
+  window.__onBackupDirectory = function (ok, value) {
+    if (state.sheetKind === 'backup') openBackupPanel();
+    if (ok) toast('备份目录已选择');
+    else if (value) toast(value);
+  };
+
+  window.__onBackupResult = function (ok, value) {
+    if (state.sheetKind === 'backup') openBackupPanel();
+    toast(ok ? '备份完成' : (value || '备份失败'));
+  };
+
+  window.__onRestoreResult = function (ok, value) {
+    if (!ok) {
+      if (value) toast(value);
+      return;
+    }
+    toast('恢复成功，即将重新载入');
+    setTimeout(function () { location.reload(); }, 900);
   };
 
   /* ================= 启动 ================= */
