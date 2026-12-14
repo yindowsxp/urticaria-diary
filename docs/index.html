@@ -43,7 +43,10 @@
   .feat h3{margin:0 0 6px;font-size:16px}
   .feat p{margin:0;color:var(--muted);font-size:14px}
   .shots{display:flex;gap:14px;overflow-x:auto;padding-bottom:8px}
-  .shots img{width:180px;border-radius:14px;border:1px solid var(--line);flex:none}
+  .shots figure{margin:0;width:200px;flex:none}
+  .shots img{display:block;width:200px;border-radius:14px;border:1px solid var(--line)}
+  .shots figcaption{padding:9px 2px 0;color:var(--muted);font-size:13px;line-height:1.5}
+  .shots figcaption b{display:block;color:var(--ink);font-size:14px;margin-bottom:3px}
   .qrbox{display:flex;gap:24px;align-items:center;flex-wrap:wrap;justify-content:center;text-align:center}
   .qrbox img{width:150px;height:150px;border-radius:12px;background:#fff;padding:8px;border:1px solid var(--line)}
   .note{color:var(--muted);font-size:13px;margin-top:10px}
@@ -65,15 +68,15 @@
   <header>
     <div class="logo"><b>荨</b></div>
     <h1>荨情记</h1>
-    <div class="sub">慢性荨麻疹（CSU）日常记录 App · Android</div>
-    <div class="sub en">XunQingJi — a local-first chronic urticaria tracker</div>
-    <div class="badge">本地存储 · 不联网 · 无广告 · 中英双语</div>
+    <div class="sub">记不清上次发作什么时候？就诊时一键导出带趋势图的 PDF。</div>
+    <div class="sub en">Quick daily logs become UAS7 trends and visit-ready reports.</div>
+    <div class="badge">慢性荨麻疹记录 · 本地存储 · 无广告 · 中英双语</div>
 
     <div class="cta">
       <a class="btn primary" href="https://github.com/yindowsxp/urticaria-diary/releases/latest">下载 APK</a>
       <a class="btn ghost" href="https://github.com/yindowsxp/urticaria-diary">查看源码</a>
     </div>
-    <div class="hint">支持 Android 7.0 及以上 · 约 100 KB</div>
+    <div class="hint">支持 Android 7.0 及以上 · 无应用网络权限</div>
   </header>
 
   <section class="card">
@@ -108,26 +111,44 @@
   <section>
     <h2>主要功能</h2>
     <div class="feat">
-      <div class="card"><h3>发作记录</h3><p>风团、瘙痒（UAS 0–6）、胃痛烧心、部位、诱因、伴随症状、用药与备注。</p></div>
-      <div class="card"><h3>皮疹照片</h3><p>拍照或相册选图，压缩后存在本机，按日期回看。</p></div>
-      <div class="card"><h3>用药与生物制剂</h3><p>服药记录、常用方案一键记录，注射后自动按 28 天推算下次日期。</p></div>
-      <div class="card"><h3>吃药提醒</h3><p>每日多时段提醒，生物制剂注射前一天和当天各提醒一次。</p></div>
-      <div class="card"><h3>饮食对照</h3><p>海鲜、牛肉、豆类、花生等常见诱因一键记录，回看与发作的关系。</p></div>
-      <div class="card"><h3>统计与报告</h3><p>UAS7 周评分、周/月报告、诱因排行、14 天趋势，可导出 CSV/TXT 给医生。</p></div>
-      <div class="card"><h3>控制评估 UCT</h3><p>4 题自评近 4 周控制情况（0–16 分），每月提示，保留近 6 次结果。</p></div>
-      <div class="card"><h3>就诊摘要</h3><p>按上次就诊以来/近 4 周/近 3 个月整理趋势、用药、注射与照片，可导出图片。</p></div>
+      <div class="card"><h3>10 秒每日记录</h3><p>风团、瘙痒、部位、诱因与照片；无症状一键打卡，本周进度看得见。</p></div>
+      <div class="card"><h3>用药与生物制剂</h3><p>服药流水、常用方案、多时段提醒和注射周期，记录与服药通知可合并。</p></div>
+      <div class="card"><h3>趋势与关联观察</h3><p>UAS7、周/月报告、诱因排行，以及天气、睡眠、经期等选填因素的个人共现统计。</p></div>
+      <div class="card"><h3>UCT / DLQI / AECT</h3><p>保存三类量表结果；血管性水肿单独记录，舌或喉头肿胀显示急诊警示。</p></div>
+      <div class="card"><h3>PDF 就诊摘要</h3><p>按就诊以来、近 4 周或近 3 个月整理趋势、用药、量表、水肿与照片。</p></div>
+      <div class="card"><h3>可靠提醒</h3><p>精确闹钟、开机重注册、品牌自启动 / 电池设置入口与测试通知。</p></div>
+      <div class="card"><h3>完整备份与迁移</h3><p>记录和照片保存到指定目录，支持每日自动备份、保留 7 份和可选密码加密。</p></div>
+      <div class="card"><h3>应用锁与中英文</h3><p>可用设备生物识别或锁屏凭据保护记录，随时切换中文与 English。</p></div>
     </div>
   </section>
 
   <section>
     <h2>界面预览</h2>
     <div class="shots">
-      <img src="screenshots/home.png" alt="首页">
-      <img src="screenshots/records.png" alt="记录">
-      <img src="screenshots/stats.png" alt="统计">
-      <img src="screenshots/home-en.png" alt="English">
+      <figure><img src="screenshots/home.png" alt="首页快速记录"><figcaption><b>首页 · 每日评分</b>本周 UAS7 进度、无症状打卡和今日用药。</figcaption></figure>
+      <figure><img src="screenshots/records.png" alt="发作与水肿记录"><figcaption><b>记录 · 发作与水肿</b>症状、诱因、照片和血管性水肿分开管理。</figcaption></figure>
+      <figure><img src="screenshots/meds.png" alt="用药与生物制剂"><figcaption><b>用药 · 服药与注射</b>常用方案一键记录，自动推算注射周期。</figcaption></figure>
+      <figure><img src="screenshots/reminders.png" alt="提醒可靠性"><figcaption><b>提醒 · 可靠性自检</b>系统设置引导、合并通知与测试提醒。</figcaption></figure>
+      <figure><img src="screenshots/stats.png" alt="UAS7 周评分"><figcaption><b>统计 · UAS7 周评分</b>周期报告、趋势与个人记录内关联观察。</figcaption></figure>
+      <figure><img src="screenshots/assessments.png" alt="三类量表"><figcaption><b>量表 · UCT / DLQI / AECT</b>保存评分历史，纳入就诊摘要。</figcaption></figure>
+      <figure><img src="screenshots/visit.png" alt="PDF 就诊摘要"><figcaption><b>就诊 · PDF 报告</b>带趋势图，汇总用药、量表、水肿和照片。</figcaption></figure>
+      <figure><img src="screenshots/settings.png" alt="应用锁与设置"><figcaption><b>隐私 · 应用锁</b>设备身份验证、CSV 和 JSON 导出。</figcaption></figure>
+      <figure><img src="screenshots/backup.png" alt="完整备份"><figcaption><b>备份 · 含照片可加密</b>指定目录每日自动备份，支持换机恢复。</figcaption></figure>
+      <figure><img src="screenshots/home-en.png" alt="English home"><figcaption><b>English interface</b>Switch languages in Settings.</figcaption></figure>
     </div>
-    <div class="note">图片为演示数据，非真实患者记录。</div>
+    <div class="note">图片为演示数据；系统能力图片仅展示界面，非真机验证截图。</div>
+  </section>
+
+  <section>
+    <h2>常见问题</h2>
+    <div class="feat">
+      <div class="card"><h3>数据存在哪里？</h3><p>记录和照片保存在应用私有存储。应用本身不联网；手机系统的整机或云备份由系统设置决定。</p></div>
+      <div class="card"><h3>换手机怎么迁移？</h3><p>旧手机先做「完整备份」，将 .xqjbackup 文件复制到新手机，再在「完整备份与迁移」中恢复；加密文件需要原密码。</p></div>
+      <div class="card"><h3>卸载会丢数据吗？</h3><p>会。卸载或清除应用数据通常会删除私有记录与照片，请提前完整备份并复制到其他安全位置。</p></div>
+      <div class="card"><h3>提醒不响怎么办？</h3><p>检查通知、自启动、后台运行、省电和精确闹钟权限，再使用「发送测试通知」。国产 ROM 仍可能延迟后台任务。</p></div>
+      <div class="card"><h3>恢复会删除现有照片吗？</h3><p>恢复会替换当前记录并合并备份照片，不会删除备份未包含的现有照片；建议操作前先备份当前数据。</p></div>
+      <div class="card"><h3>忘记备份密码怎么办？</h3><p>密码用于保护健康数据，遗忘后可能无法恢复加密备份。请妥善保存，未加密文件也应按敏感信息管理。</p></div>
+    </div>
   </section>
 
   <section class="card">
@@ -142,7 +163,7 @@
 
   <section class="card">
     <h2 style="margin-top:0">隐私与免责</h2>
-    <p style="margin:0 0 8px">所有记录、照片只保存在手机本地，不上传任何服务器，也不含统计和广告 SDK。卸载 App 会清除数据，建议定期在「设置 → 导出数据备份」留存 JSON。</p>
+    <p style="margin:0 0 8px">记录和照片默认保存在应用私有存储，应用不申请网络权限，也不含统计和广告 SDK。卸载或清除数据会删除本机内容，请在「设置 → 完整备份与迁移」提前保存含照片的备份；普通 JSON 不含照片。</p>
     <p style="margin:0;color:#B4655F">本 App 仅用于个人症状记录与就医参考，不构成医疗建议，不能替代医生诊断和治疗。出现胸闷、呼吸困难、喉头水肿等严重过敏表现，请立即就医。</p>
   </section>
 

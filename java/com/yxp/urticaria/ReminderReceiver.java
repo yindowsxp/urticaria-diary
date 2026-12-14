@@ -11,15 +11,23 @@ public class ReminderReceiver extends BroadcastReceiver {
         String label = intent.getStringExtra("label");
         String type = intent.getStringExtra("type");
         String kind = intent.getStringExtra("kind");
-        String rid = intent.getStringExtra("rid");
         String hhmm = intent.getStringExtra("time");
         int code = intent.getIntExtra("code", 1000);
 
-        ReminderScheduler.notifyNow(context, label == null ? "用药提醒" : label,
-                type == null ? "med" : type, kind == null ? "main" : kind, code);
+        if ("selftest".equals(type)) {
+            ReminderScheduler.notifySelfTest(context, code);
+            return;
+        }
 
-        if (!"bio".equals(type) && rid != null && hhmm != null && hhmm.length() > 0) {
-            ReminderScheduler.rescheduleAfterFire(context, rid, hhmm);
+        if ("bio".equals(type)) {
+            ReminderScheduler.notifyNow(context, label == null ? "用药提醒" : label,
+                    type, kind == null ? "main" : kind, code);
+            return;
+        }
+
+        if (hhmm != null && hhmm.length() > 0) {
+            ReminderScheduler.notifyDaily(context, hhmm, code);
+            ReminderScheduler.rescheduleDailyAfterFire(context, hhmm);
         }
     }
 }

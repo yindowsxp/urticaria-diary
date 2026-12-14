@@ -1,5 +1,6 @@
 package com.yxp.urticaria;
 
+import android.Manifest;
 import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -14,9 +15,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class ReminderScheduler {
 
@@ -30,10 +34,10 @@ public class ReminderScheduler {
     static void ensureChannel(Context c) {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
-                NotificationChannel ch = new NotificationChannel(CHANNEL, "用药与注射提醒 · Med reminders",
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "记录与用药提醒 · Daily & med reminders",
                         NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("荨情记的服药、生物制剂注射提醒 · Medication & biologic reminders");
+                ch.setDescription("荨情记的每日记录、服药与生物制剂注射提醒 · Daily log, medication & biologic reminders");
                 ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }
@@ -77,76 +81,155 @@ public class ReminderScheduler {
         }
         StringBuilder codes = new StringBuilder();
         long now = System.currentTimeMillis();
+
+        Set<String> times = dailyTimes(arr);
+        for (String hhmm : times) {
+            JSONArray days = dailyDays(arr, hhmm);
+            if (days == null) {
+                continue;
+            }
+            long when = nextTrigger(days, hhmm, now + 2000);
+            if (when > 0) {
+                int cd = code("daily|" + hhmm);
+                schedule(c, cd, when, "", "daily", hhmm, "daily", "main");
+                append(codes, cd);
+            }
+        }
+
         for (int i = 0; i < arr.length(); i++) {
             JSONObject r = arr.optJSONObject(i);
-            if (r == null || !r.optBoolean("enabled", true)) {
+            if (r == null || !r.optBoolean("enabled", true) || !"bio".equals(r.optString("type", ""))) {
                 continue;
             }
             String rid = r.optString("id", "");
             String label = r.optString("label", "用药提醒");
-            String type = r.optString("type", "med");
-            if ("bio".equals(type)) {
-                String date = r.optString("date", "");
-                if (date.length() < 10) {
-                    continue;
-                }
-                long main = parse(date + " 09:00");
-                int cMain = code(rid + "|main");
-                if (main > now) {
-                    schedule(c, cMain, main, label, rid, "", "bio", "main");
-                    append(codes, cMain);
-                }
-                if (r.optBoolean("preAlert", true)) {
-                    long pre = parse(date + " 20:00") - 86400000L;
-                    int cPre = code(rid + "|pre");
-                    if (pre > now) {
-                        schedule(c, cPre, pre, label, rid, "", "bio", "pre");
-                        append(codes, cPre);
-                    }
-                }
-            } else {
-                JSONArray times = r.optJSONArray("times");
-                JSONArray days = r.optJSONArray("days");
-                if (times == null) {
-                    continue;
-                }
-                for (int t = 0; t < times.length(); t++) {
-                    String hhmm = times.optString(t, "");
-                    if (hhmm.indexOf(':') < 0) {
-                        continue;
-                    }
-                    long when = nextTrigger(days, hhmm, now + 2000);
-                    if (when > 0) {
-                        int cd = code(rid + "|" + hhmm);
-                        schedule(c, cd, when, label, rid, hhmm, "med", "main");
-                        append(codes, cd);
-                    }
+            String date = r.optString("date", "");
+            if (date.length() < 10) {
+                continue;
+            }
+            long main = parse(date + " 09:00");
+            int cMain = code(rid + "|main");
+            if (main > now) {
+                schedule(c, cMain, main, label, rid, "", "bio", "main");
+                append(codes, cMain);
+            }
+            if (r.optBoolean("preAlert", true)) {
+                long pre = parse(date + " 20:00") - 86400000L;
+                int cPre = code(rid + "|pre");
+                if (pre > now) {
+                    schedule(c, cPre, pre, label, rid, "", "bio", "pre");
+                    append(codes, cPre);
                 }
             }
         }
         sp(c).edit().putString("codes", codes.toString()).commit();
     }
 
-    static void rescheduleAfterFire(Context c, String rid, String hhmm) {
+    static void rescheduleDailyAfterFire(Context c, String hhmm) {
+        String time = normalizeTime(hhmm);
+        if (time.length() == 0) {
+            return;
+        }
         try {
             JSONArray arr = new JSONArray(sp(c).getString("reminders", "[]"));
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject r = arr.optJSONObject(i);
-                if (r == null || !r.optString("id", "").equals(rid)) {
-                    continue;
-                }
-                if (!r.optBoolean("enabled", true)) {
-                    return;
-                }
-                long when = nextTrigger(r.optJSONArray("days"), hhmm, System.currentTimeMillis() + 2000);
-                if (when > 0) {
-                    int cd = code(rid + "|" + hhmm);
-                    schedule(c, cd, when, r.optString("label", "用药提醒"), rid, hhmm, "med", "main");
-                }
+            JSONArray days = dailyDays(arr, time);
+            if (days == null) {
                 return;
+            }
+            long when = nextTrigger(days, time, System.currentTimeMillis() + 2000);
+            if (when > 0) {
+                int cd = code("daily|" + time);
+                schedule(c, cd, when, "", "daily", time, "daily", "main");
             }
         } catch (Exception ignored) {
         }
+    }
+
+    private static Set<String> dailyTimes(JSONArray arr) {
+        Set<String> out = new HashSet<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject r = arr.optJSONObject(i);
+            if (r == null || !r.optBoolean("enabled", true)) {
+                continue;
+            }
+            String type = r.optString("type", "med");
+            if ("bio".equals(type)) {
+                continue;
+            }
+            if ("record".equals(type)) {
+                String main = normalizeTime(r.optString("time", "21:00"));
+                if (main.length() > 0) {
+                    out.add(main);
+                    String follow = followupTime(main);
+                    if (follow.length() > 0) {
+                        out.add(follow);
+                    }
+                }
+                continue;
+            }
+            JSONArray times = r.optJSONArray("times");
+            if (times == null) {
+                continue;
+            }
+            for (int t = 0; t < times.length(); t++) {
+                String hhmm = normalizeTime(times.optString(t, ""));
+                if (hhmm.length() > 0) {
+                    out.add(hhmm);
+                }
+            }
+        }
+        return out;
+    }
+
+    private static JSONArray dailyDays(JSONArray arr, String hhmm) {
+        int target = minutesOf(hhmm);
+        if (target < 0) {
+            return null;
+        }
+        boolean found = false;
+        boolean allDays = false;
+        Set<Integer> selected = new HashSet<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject r = arr.optJSONObject(i);
+            if (r == null || !r.optBoolean("enabled", true)) {
+                continue;
+            }
+            String type = r.optString("type", "med");
+            if ("bio".equals(type)) {
+                continue;
+            }
+            if ("record".equals(type)) {
+                int main = minutesOf(r.optString("time", "21:00"));
+                int follow = minutesOf(followupTime(r.optString("time", "21:00")));
+                if (target == main || target == follow) {
+                    found = true;
+                    allDays = true;
+                }
+                continue;
+            }
+            if (!hasTime(r.optJSONArray("times"), target)) {
+                continue;
+            }
+            found = true;
+            JSONArray days = r.optJSONArray("days");
+            if (days == null || days.length() == 0) {
+                allDays = true;
+            } else {
+                for (int d = 0; d < days.length(); d++) {
+                    selected.add(days.optInt(d, -1));
+                }
+            }
+        }
+        if (!found) {
+            return null;
+        }
+        JSONArray out = new JSONArray();
+        if (!allDays) {
+            for (Integer day : selected) {
+                out.put(day);
+            }
+        }
+        return out;
     }
 
     private static void schedule(Context c, int code, long when, String label, String rid,
@@ -173,23 +256,86 @@ public class ReminderScheduler {
             }
         } catch (Exception e) {
             try {
-                am.set(AlarmManager.RTC_WAKEUP, when, pi);
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
             } catch (Exception ignored) {
             }
         }
     }
 
+    static void notifyDaily(Context c, String hhmm, int id) {
+        boolean english = isEnglish(c);
+        int target = minutesOf(hhmm);
+        if (target < 0) {
+            return;
+        }
+        JSONObject record = findRecord(c);
+        boolean recordDue = false;
+        boolean followup = false;
+        if (record != null && record.optBoolean("enabled", true) && !isRecordedToday(c)) {
+            String primary = record.optString("time", "21:00");
+            int mainMinutes = minutesOf(primary);
+            int followMinutes = minutesOf(followupTime(primary));
+            recordDue = target == mainMinutes || target == followMinutes;
+            followup = target == followMinutes && target != mainMinutes;
+        }
+        List<String> meds = dueMedicationLabels(c, hhmm);
+        if (!recordDue && meds.isEmpty()) {
+            return;
+        }
+
+        String title;
+        String text;
+        String medText = join(meds, english ? ", " : "、");
+        if (recordDue && !meds.isEmpty()) {
+            title = english ? "Daily log & medication" : "今日记录与用药";
+            text = (english
+                    ? "Log today's wheals and itch when you have a moment"
+                    : followup ? "如果方便，补记一下今天的风团和瘙痒情况" : "今天的风团和瘙痒情况记一下吧")
+                    + (english ? "; medication: " : "；服药：") + medText;
+        } else if (recordDue) {
+            title = english ? "Log today's wheals and itch" : "记一下今天的情况";
+            text = english
+                    ? "Log today's wheals and itch when you have a moment"
+                    : followup ? "如果方便，补记一下今天的风团和瘙痒情况" : "今天的风团和瘙痒情况记一下吧";
+        } else {
+            title = english ? "Time for your medication" : "该吃药了";
+            text = medText;
+        }
+        post(c, title, text, id, true);
+    }
+
+    static void scheduleSelfTest(Context c) {
+        int code = 1907318;
+        schedule(c, code, System.currentTimeMillis() + 10000L,
+                "", "selftest", "", "selftest", "main");
+    }
+
+    static void notifySelfTest(Context c, int id) {
+        post(c, "提醒自检成功", "Self-test reminder", id, false);
+    }
+
     static void notifyNow(Context c, String label, String type, String kind, int id) {
-        ensureChannel(c);
         boolean bio = "bio".equals(type);
         boolean pre = "pre".equals(kind);
         String title = bio ? (pre ? "明天是生物制剂注射日 · Biologic injection tomorrow"
                 : "今天是生物制剂注射日 · Biologic injection today")
                 : "该吃药了 · Time for your medication";
-        String text = bio ? label : label;
+        post(c, title, label, id, false);
+    }
+
+    private static void post(Context c, String title, String text, int id, boolean quick) {
+        if (Build.VERSION.SDK_INT >= 33
+                && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        ensureChannel(c);
         Intent open = new Intent(c, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pi = PendingIntent.getActivity(c, 0, open,
+        if (quick) {
+            open.putExtra("target", "quick");
+        }
+        PendingIntent pi = PendingIntent.getActivity(c, id, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Notification.Builder b;
@@ -209,6 +355,112 @@ public class ReminderScheduler {
         if (nm != null) {
             nm.notify(id, b.build());
         }
+    }
+
+    private static List<String> dueMedicationLabels(Context c, String hhmm) {
+        List<String> out = new ArrayList<>();
+        int target = minutesOf(hhmm);
+        if (target < 0) {
+            return out;
+        }
+        try {
+            JSONArray arr = new JSONArray(sp(c).getString("reminders", "[]"));
+            int iso = todayIso();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject r = arr.optJSONObject(i);
+                if (r == null || !r.optBoolean("enabled", true)) {
+                    continue;
+                }
+                String type = r.optString("type", "med");
+                if (!"med".equals(type) || !dayAllowed(r.optJSONArray("days"), iso)
+                        || !hasTime(r.optJSONArray("times"), target)) {
+                    continue;
+                }
+                String rid = r.optString("id", "");
+                if (!isDoseLogged(c, rid, target)) {
+                    out.add(r.optString("label", isEnglish(c) ? "Medication" : "用药提醒"));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private static JSONObject findRecord(Context c) {
+        try {
+            JSONArray arr = new JSONArray(sp(c).getString("reminders", "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject r = arr.optJSONObject(i);
+                if (r != null && "record".equals(r.optString("type", ""))) {
+                    return r;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static JSONObject appData(Context c) {
+        try {
+            return new JSONObject(sp(c).getString("data", "{}"));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private static boolean isRecordedToday(Context c) {
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Calendar.getInstance().getTime());
+        JSONArray attacks = appData(c).optJSONArray("attacks");
+        if (attacks == null) {
+            return false;
+        }
+        for (int i = 0; i < attacks.length(); i++) {
+            JSONObject a = attacks.optJSONObject(i);
+            if (a != null && today.equals(a.optString("date", ""))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isDoseLogged(Context c, String rid, int target) {
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Calendar.getInstance().getTime());
+        JSONArray logs = appData(c).optJSONArray("medLogs");
+        if (logs == null) {
+            return false;
+        }
+        for (int i = 0; i < logs.length(); i++) {
+            JSONObject m = logs.optJSONObject(i);
+            if (m == null || !today.equals(m.optString("date", ""))
+                    || !rid.equals(m.optString("reminderId", ""))) {
+                continue;
+            }
+            String loggedTime = m.optString("reminderTime", "");
+            if (loggedTime.length() == 0 || minutesOf(loggedTime) == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isEnglish(Context c) {
+        JSONObject settings = appData(c).optJSONObject("settings");
+        String lang = settings == null ? "" : settings.optString("lang", "");
+        if (lang.length() > 0) {
+            return "en".equals(lang);
+        }
+        return "en".equals(Locale.getDefault().getLanguage());
+    }
+
+    private static String join(List<String> items, String separator) {
+        StringBuilder out = new StringBuilder();
+        for (String item : items) {
+            if (out.length() > 0) {
+                out.append(separator);
+            }
+            out.append(item);
+        }
+        return out.toString();
     }
 
     static int countScheduled(Context c) {
@@ -238,6 +490,49 @@ public class ReminderScheduler {
         }
     }
 
+    private static boolean hasTime(JSONArray times, int target) {
+        if (times == null) {
+            return false;
+        }
+        for (int i = 0; i < times.length(); i++) {
+            if (minutesOf(times.optString(i, "")) == target) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int minutesOf(String hhmm) {
+        try {
+            String[] hm = hhmm.split(":");
+            int h = Integer.parseInt(hm[0].trim());
+            int m = Integer.parseInt(hm[1].trim());
+            if (h < 0 || h > 23 || m < 0 || m > 59) {
+                return -1;
+            }
+            return h * 60 + m;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static String normalizeTime(String hhmm) {
+        int minutes = minutesOf(hhmm);
+        return minutes < 0 ? "" : formatMinutes(minutes);
+    }
+
+    private static String formatMinutes(int minutes) {
+        return String.format(Locale.CHINA, "%02d:%02d", minutes / 60, minutes % 60);
+    }
+
+    private static String followupTime(String hhmm) {
+        int minutes = minutesOf(hhmm);
+        if (minutes < 0 || minutes >= 1439) {
+            return "";
+        }
+        return formatMinutes(Math.min(1439, minutes + 60));
+    }
+
     private static boolean dayAllowed(JSONArray days, int iso) {
         if (days == null || days.length() == 0) {
             return true;
@@ -250,29 +545,32 @@ public class ReminderScheduler {
         return false;
     }
 
+    private static int todayIso() {
+        int dow = Calendar.getInstance().get(Calendar.DAY_OF_WEEK);
+        return dow == Calendar.SUNDAY ? 7 : dow - 1;
+    }
+
     private static long nextTrigger(JSONArray days, String hhmm, long from) {
-        try {
-            String[] hm = hhmm.split(":");
-            int h = Integer.parseInt(hm[0].trim());
-            int m = Integer.parseInt(hm[1].trim());
-            Calendar base = Calendar.getInstance();
-            for (int i = 0; i < 8; i++) {
-                Calendar t = (Calendar) base.clone();
-                t.add(Calendar.DAY_OF_YEAR, i);
-                t.set(Calendar.HOUR_OF_DAY, h);
-                t.set(Calendar.MINUTE, m);
-                t.set(Calendar.SECOND, 0);
-                t.set(Calendar.MILLISECOND, 0);
-                int dow = t.get(Calendar.DAY_OF_WEEK);
-                int iso = dow == Calendar.SUNDAY ? 7 : dow - 1;
-                if (!dayAllowed(days, iso)) {
-                    continue;
-                }
-                if (t.getTimeInMillis() >= from) {
-                    return t.getTimeInMillis();
-                }
+        int minutes = minutesOf(hhmm);
+        if (minutes < 0) {
+            return -1;
+        }
+        Calendar base = Calendar.getInstance();
+        for (int i = 0; i < 8; i++) {
+            Calendar t = (Calendar) base.clone();
+            t.add(Calendar.DAY_OF_YEAR, i);
+            t.set(Calendar.HOUR_OF_DAY, minutes / 60);
+            t.set(Calendar.MINUTE, minutes % 60);
+            t.set(Calendar.SECOND, 0);
+            t.set(Calendar.MILLISECOND, 0);
+            int dow = t.get(Calendar.DAY_OF_WEEK);
+            int iso = dow == Calendar.SUNDAY ? 7 : dow - 1;
+            if (!dayAllowed(days, iso)) {
+                continue;
             }
-        } catch (Exception ignored) {
+            if (t.getTimeInMillis() >= from) {
+                return t.getTimeInMillis();
+            }
         }
         return -1;
     }

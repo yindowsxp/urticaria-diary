@@ -308,6 +308,54 @@ html, body {
 }
 .scale button.on b, .scale button.on span { color: var(--primary); }
 
+#quickCard { scroll-margin-top: 8px; }
+.week-card { padding-bottom: 14px; }
+.week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.week-count {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.week-track {
+  height: 9px;
+  border-radius: 99px;
+  background: #E8F0EE;
+  overflow: hidden;
+}
+.week-track i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--primary-2), var(--primary));
+  transition: width .25s ease;
+}
+.no-symptom-btn { margin-top: 4px; }
+.no-symptom-tip {
+  text-align: center;
+  margin-top: 8px;
+}
+.no-symptom-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--good-soft);
+  color: var(--good);
+  font-size: 13px;
+  font-weight: 600;
+}
+.no-symptom-done .ico { width: 17px; height: 17px; }
+
 /* ---------- 列表条目 ---------- */
 .item {
   display: flex;
@@ -508,6 +556,34 @@ html, body {
 .rem-body { flex: 1; min-width: 0; }
 .rem-name { font-size: 14px; font-weight: 600; }
 .rem-sub { font-size: 11.5px; color: var(--ink3); margin-top: 2px; }
+.record-rem-main {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+#record-time {
+  flex: none;
+  width: 104px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #FAFBFC;
+  color: var(--ink);
+  padding: 10px 9px;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#record-time:disabled { opacity: .45; }
+.record-rem-copy {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--ink2);
+  line-height: 1.55;
+}
 
 .switch {
   width: 46px;
@@ -682,6 +758,7 @@ html, body {
   margin-bottom: 7px;
 }
 .field input[type="text"],
+.field input[type="password"],
 .field input[type="date"],
 .field input[type="time"],
 .field input[type="number"],
@@ -989,4 +1066,72 @@ html, body {
   font-weight: 600;
   text-align: right;
 }
+
+/* ---------- 可靠性、备份与新增记录 ---------- */
+.reliability-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.reliability-grid > div {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--soft-2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.reliability-grid span { font-size: 12px; color: var(--ink2); }
+.reliability-grid b { font-size: 13px; }
+.backup-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.backup-actions .btn { min-width: 0; white-space: normal; }
+.backup-path, .backup-result { overflow-wrap: anywhere; word-break: break-word; }
+.settings-note { margin: -4px 0 8px; line-height: 1.6; }
+.set-row .grow { min-width: 0; }
+.set-row .val { overflow-wrap: anywhere; }
+
+.scale-opts { flex-wrap: wrap; }
+.scale-opts button {
+  flex: 1 1 27%;
+  min-width: 58px;
+  padding: 8px 4px;
+  overflow-wrap: anywhere;
+}
+.option-score { display: block; margin-top: 3px; font-size: 10px; opacity: .72; }
+.scale-history { margin-top: 14px; }
+
+.ae-entry { border: 1px solid rgba(210, 85, 80, .2); }
+.danger-note {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: #A43733;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.6;
+}
+.danger-text { margin-top: 7px; color: var(--danger); font-size: 12.5px; font-weight: 700; }
+
+.assoc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink3);
+  font-size: 11.5px;
+  padding-bottom: 6px;
+}
+.assoc-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.assoc-name { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.assoc-metrics { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.assoc-metrics span { color: var(--ink2); font-size: 12px; min-width: 0; }
+.vs-row { align-items: flex-start; }
+.vs-v { min-width: 0; overflow-wrap: anywhere; }
+#sheet, .card, .field, .row-2 { min-width: 0; }
 

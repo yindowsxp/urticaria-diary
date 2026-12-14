@@ -1,10 +1,15 @@
 package com.yxp.urticaria;
 
+import android.app.AlarmManager;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.PowerManager;
 import android.webkit.JavascriptInterface;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class Bridge {
 
@@ -28,12 +33,13 @@ public class Bridge {
         if (json == null) {
             return;
         }
-        sp().edit().putString("data", json).apply();
+        sp().edit().putString("data", json).commit();
     }
 
     @JavascriptInterface
     public void setReminders(String json) {
         ReminderScheduler.apply(act, json == null ? "[]" : json);
+        BackupManager.schedule(act);
     }
 
     @JavascriptInterface
@@ -47,9 +53,61 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public String systemCheck() {
+        try {
+            NotificationManager notifications = (NotificationManager) act.getSystemService(Context.NOTIFICATION_SERVICE);
+            AlarmManager alarms = (AlarmManager) act.getSystemService(Context.ALARM_SERVICE);
+            PowerManager power = (PowerManager) act.getSystemService(Context.POWER_SERVICE);
+            boolean notif = notifications != null && notifications.areNotificationsEnabled();
+            boolean exact = Build.VERSION.SDK_INT < 31
+                    || alarms != null && alarms.canScheduleExactAlarms();
+            boolean unrestricted = power != null
+                    && power.isIgnoringBatteryOptimizations(act.getPackageName());
+            JSONObject out = new JSONObject();
+            out.put("notif", notif);
+            out.put("exact", exact);
+            out.put("batteryUnrestricted", unrestricted);
+            out.put("manufacturer", Build.MANUFACTURER);
+            out.put("scheduled", ReminderScheduler.countScheduled(act));
+            return out.toString();
+        } catch (Exception e) {
+            JSONObject out = new JSONObject();
+            try {
+                out.put("notif", act.hasNotifPermission());
+                out.put("exact", Build.VERSION.SDK_INT < 31);
+                out.put("batteryUnrestricted", false);
+                out.put("manufacturer", Build.MANUFACTURER);
+                out.put("scheduled", ReminderScheduler.countScheduled(act));
+            } catch (Exception ignored) {
+            }
+            return out.toString();
+        }
+    }
+
+    @JavascriptInterface
+    public void openAutoStartSettings() {
+        act.openAutoStartSettings();
+    }
+
+    @JavascriptInterface
+    public void openBatterySettings() {
+        act.openBatterySettings();
+    }
+
+    @JavascriptInterface
+    public void openExactAlarmSettings() {
+        act.openExactAlarmSettings();
+    }
+
+    @JavascriptInterface
+    public void reminderSelfTest() {
+        ReminderScheduler.scheduleSelfTest(act);
+    }
+
+    @JavascriptInterface
     public String deviceInfo() {
-        return "Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.MANUFACTURER
-                + " " + android.os.Build.MODEL + " · v1.10.0";
+        return "Android " + Build.VERSION.RELEASE + " · " + Build.MANUFACTURER
+                + " " + Build.MODEL + " · v1.12.0";
     }
 
     @JavascriptInterface
@@ -101,6 +159,70 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public String exportPdf(String name, String base64) {
+        try {
+            return ExportUtil.savePdfFromPng(act, name, base64);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public void chooseBackupDirectory() {
+        act.chooseBackupDirectory();
+    }
+
+    @JavascriptInterface
+    public String backupStatus() {
+        return BackupManager.status(act);
+    }
+
+    @JavascriptInterface
+    public String configureBackupEncryption(boolean enabled, String password) {
+        try {
+            BackupManager.configureEncryption(act, enabled, password);
+            return "";
+        } catch (Exception e) {
+            return errorMessage(e);
+        }
+    }
+
+    @JavascriptInterface
+    public void runBackupNow() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String name = BackupManager.runNow(act);
+                    act.deliverBackupResult(true, name);
+                } catch (Exception e) {
+                    act.deliverBackupResult(false, errorMessage(e));
+                }
+            }
+        }, "urticaria-manual-backup").start();
+    }
+
+    @JavascriptInterface
+    public void chooseRestoreBackup(String password) {
+        act.chooseRestoreBackup(password);
+    }
+
+    @JavascriptInterface
+    public boolean appLockEnabled() {
+        return act.isAppLockEnabled();
+    }
+
+    @JavascriptInterface
+    public void enableAppLock() {
+        act.enableAppLock();
+    }
+
+    @JavascriptInterface
+    public void disableAppLock() {
+        act.disableAppLock();
+    }
+
+    @JavascriptInterface
     public void toast(String msg) {
         act.toastOnUi(msg);
     }
@@ -108,5 +230,11 @@ public class Bridge {
     @JavascriptInterface
     public String scheduledCount() {
         return String.valueOf(ReminderScheduler.countScheduled(act));
+    }
+
+    private static String errorMessage(Exception e) {
+        String message = e.getMessage();
+        return message == null || message.length() == 0
+                ? e.getClass().getSimpleName() : message;
     }
 }
